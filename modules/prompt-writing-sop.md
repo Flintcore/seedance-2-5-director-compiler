@@ -1,5 +1,7 @@
 # Seedance 2.5 提示词编写 SOP · 稳定职责与当前写法
 
+本页只对基础默认格式生效。B 版不需读取该页或默认模板；见[显式格式分支](output-format.md)。
+
 本页是用户手册与后续明确修订合并后的运行权威，不再同时执行“原文全册＋适配补丁＋多份复述”。手册完整正文、全部示例与来源哈希保留于 [原文库](../references/writing/handbook/INDEX.md)，差异追溯见 [适配说明](../references/writing/handbook-adaptation.md)。新设计实际读 [内置导演地基](runtime-foundation.md)，再按 [知识路由](knowledge-routing.md) 与 [外接目录流程](external-knowledge.md) 解决专项。写作用[七块元模板](prompt-template.md)保留信息职责；文风、句序和密度由本场、已批设计和本次选用的方法决定，不读取固定整稿。
 
 ## 原文 SOP 读取

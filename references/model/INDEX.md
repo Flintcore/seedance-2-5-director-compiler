@@ -1,6 +1,6 @@
 # Model Reference Router
 
-当前先执行 [必读写作 SOP](../../modules/prompt-writing-sop.md)；本入口只选择相关知识。全部现有专题和大师入口见 [知识调用地图](../writing/knowledge-map.md)。
+正式编译先按[当前输出格式](../../modules/output-format.md)分流。默认走 [必读写作 SOP](../../modules/prompt-writing-sop.md)，B 不读基础写法。本入口只选择相关知识。全部现有专题和大师入口见 [知识调用地图](../writing/knowledge-map.md)。
 
 This directory is the compiler-domain authority. Read only the references needed by the active task.
 

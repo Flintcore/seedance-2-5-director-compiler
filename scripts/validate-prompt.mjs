@@ -1,5 +1,6 @@
 // Shared seven-block contract implementation; installed as an independent file in each skill.
 // Development only: no automatic generation gate; syntax does not verify acting or rendered video.
+import {isCanvasB,validateCanvasB} from './canvas-b.mjs';
 import { lexInlineText } from './inline-dialogue.mjs';
 import { compareDialogue } from './dialogue-baseline.mjs';
 import { readFile } from 'node:fs/promises';
@@ -44,9 +45,10 @@ function scanPrompt(text,options) {
   return {lines,sections,shots,malformedShots,boundaries,body};
 }
 
-function assetContract(text, scan, options, errors) {
-  const binding = scan.sections.find((section) => section.name === "参考绑定");
-  const bindingText = binding ? scan.body(binding) : "";
+function assetContract(text, bindingText, firstLine, end, options, errors, {label,requireEmpty}) {
+  const structural=lexInlineText(text,options).structuralText;
+  // Old rich-text chips and image aliases are not submitted platform handles.
+  if (/(?:〔素材[：:]|\{\{\s*(?:image|video|audio)\s*\d+|＠|\[\s*(?:image|audio|video)\s*\d*\s*\]|(?:图片|图像|视频|音频|图)\s*[0-9]+(?![0-9])|(?<![@\w])(?:image|video|audio)\s*\d+\b)/iu.test(structural)) errors.push({code:'ASSET_TOKEN_FORMAT',message:'use only lower-case @image1 / @video1 / @audio1 for asset references, not canvas labels'});
   const occurrences = tokens(text), bound = tokens(bindingText);
   const unique = [...new Set(occurrences.map((item) => item.token))];
   for (const match of text.matchAll(AT_TOKEN)) {
@@ -55,13 +57,12 @@ function assetContract(text, scan, options, errors) {
   }
   if (ASSET_RANGE.test(bindingText)) errors.push({ code: "ASSET_RANGE", message: "list each unique asset separately, not as a range" });
   if (SOURCE_LOCATOR.test(text)) errors.push({ code: "ASSET_SOURCE_LOCATOR", message: "formal prompts exclude asset paths, URLs, and filenames" });
-  const end = binding ? (scan.boundaries.find((item) => item.line > binding.line)?.line ?? scan.lines.length + 1) : 0;
   for (const item of occurrences) {
     const line = text.slice(0, item.index).split("\n").length;
-    if (!binding || line < binding.line || line >= end) errors.push({ code: "ASSET_REFERENCE_LOCATION", message: item.token + " belongs only inside 【参考绑定】" });
+    if (line < firstLine || line >= end) errors.push({ code: "ASSET_REFERENCE_LOCATION", message: item.token + " belongs only inside " + label });
   }
   for (const token of unique) if (occurrences.filter((item) => item.token === token).length > 1) errors.push({ code: "ASSET_DUPLICATE_REFERENCE", message: token + " must occur exactly once" });
-  if (!bound.length && binding && !/^无外部参考素材[。.]?$/u.test(bindingText)) errors.push({ code: "ASSET_EMPTY_DECLARATION", message: "without references, 【参考绑定】 contains only 无外部参考素材; shared setting facts belong in 【空间】和【环境】" });
+  if (!bound.length && requireEmpty && !/^无外部参考素材[。.]?$/u.test(bindingText)) errors.push({ code: "ASSET_EMPTY_DECLARATION", message: "without references, 【参考绑定】 contains only 无外部参考素材; shared setting facts belong in 【空间】和【环境】" });
   if (bound.length && bindingText.includes("无外部参考素材")) errors.push({ code: "ASSET_EMPTY_CONFLICT", message: "no-reference declaration conflicts with bound assets" });
   if (unique.length > 50) errors.push({ code: "ASSET_LIMIT", message: "unique asset count " + unique.length + " exceeds 50" });
   if (options.preserveAssetNumbering !== true) {
@@ -90,12 +91,40 @@ function assetContract(text, scan, options, errors) {
   for (const [type, limit] of [['image',30],['video',10],['audio',10]]) {
     if (bound.filter(x=>x.type===type).length>limit) errors.push({code:'ASSET_TYPE_LIMIT',message:type+' exceeds '+limit});
   }
+  if (options.suppliedAssetTokens !== undefined) {
+    const actual = options.suppliedAssetTokens;
+    if (!Array.isArray(actual) || actual.some(t=>typeof t!=='string'||!/^@(image|audio|video)[1-9]\d*$/u.test(t)) || new Set(actual).size!==actual.length)
+      errors.push({code:'ASSET_MANIFEST',message:'suppliedAssetTokens must be a unique canonical array for inputs used by this segment'});
+    else {
+      for (const id of unique) if (!actual.includes(id)) errors.push({code:'ASSET_NOT_SUBMITTED',message:id+' is not in the submitted inputs'});
+      for (const id of actual) if (!unique.includes(id)) errors.push({code:'ASSET_BINDING_MISSING',message:id+' is missing from final bindings'});
+    }
+  }
   return { assets: unique.length, assetTokens: unique };
 }
 
 
+function modeCheck(bindingText,options,errors){
+  const add=(code,message)=>errors.push({code,message});
+  const mode=options.generationMode??null;
+  if(mode&&!['reference','first_last','first_frame','text','edit','extend'].includes(mode))add('GENERATION_MODE','unknown explicit generationMode');
+  const refs=tokens(bindingText);
+  if(mode==='text'&&refs.length)add('MODE_ASSETS','text mode has no external input');
+  if(mode==='first_last'||mode==='first_frame') {
+    const needed=mode==='first_last'?2:1;
+    if(refs.length!==needed||refs.some(x=>x.type!=='image'))add('MODE_ASSETS','frame mode needs '+needed+' frame image input(s)');
+    if(/不作为首帧|不把[^。\n]*用作首帧|仅作参考/u.test(bindingText))add('MODE_FRAME_CONFLICT','actual frame slots conflict with reference-only declaration');
+  }
+  if((mode==='edit'||mode==='extend')&&!refs.some(x=>x.type==='video'))add('MODE_SOURCE','edit/extend needs an actual source video');
+  return mode;
+}
+
 export function validatePrompt(input,options={}) {
-  const text=normalize(input), scan=scanPrompt(text,options), errors=[];
+  const text=normalize(input);
+  const profile=options.formatProfile??'default';
+  if(isCanvasB(profile))return validateCanvasB(text,options,{assetContract,modeCheck,parseTime});
+  if(profile!=='default')return {ok:false,errors:[{code:'FORMAT_PROFILE_UNKNOWN',message:'unsupported format/profile version: '+String(profile)}],facts:{formatProfile:profile,duration:null,assets:0,assetTokens:[],headings:[],sections:[],shots:[],continuous:false,mode:null,dialogue:[],dialogueCheck:compareDialogue([],undefined)}};
+  const scan=scanPrompt(text,options), errors=[];
   const add=(code,message)=>errors.push({code,message});
   for(const section of scan.sections) {
     section.body=scan.body(section);
@@ -144,32 +173,29 @@ export function validatePrompt(input,options={}) {
   const structural=lexInlineText(text,options).structuralText;
   if(/[{}]/u.test(structural))add('LEGACY_DIALOGUE_BRACES','braces are not the final dialogue/binding syntax');
   if(/^\s*[─*]\s*(?:素材绑定|参考绑定|角色外观|场景外观)[:：]/mu.test(structural))add('LEGACY_ROW','retired shared-field layout');
-  const asset=assetContract(text,scan,options,errors);
-  const mode=options.generationMode??null;
-  if(mode&&!['reference','first_last','first_frame','text','edit','extend'].includes(mode))add('GENERATION_MODE','unknown explicit generationMode');
-  const refs=tokens(scan.sections.find(x=>x.name==='参考绑定')?.body??'');
-  if(mode==='text'&&refs.length)add('MODE_ASSETS','text mode has no external input');
-  if(mode==='first_last'||mode==='first_frame') {
-    const needed=mode==='first_last'?2:1;
-    if(refs.length!==needed||refs.some(x=>x.type!=='image'))add('MODE_ASSETS','frame mode needs '+needed+' frame image input(s)');
-    if(/不作为首帧|不把[^。\n]*用作首帧|仅作参考/u.test(scan.sections.find(x=>x.name==='参考绑定')?.body??''))add('MODE_FRAME_CONFLICT','actual frame slots conflict with reference-only declaration');
-  }
-  if((mode==='edit'||mode==='extend')&&!refs.some(x=>x.type==='video'))add('MODE_SOURCE','edit/extend needs an actual source video');
+  const binding=scan.sections.find(s=>s.name==='参考绑定');
+  const bindingText=binding?.body??'';
+  const end=binding?(scan.boundaries.find(x=>x.line>binding.line)?.line??scan.lines.length+1):0;
+  const asset=assetContract(text,bindingText,binding?.line??Infinity,end,options,errors,{label:'【参考绑定】',requireEmpty:Boolean(binding)});
+  const mode=modeCheck(bindingText,options,errors);
   const dialogue=scan.shots.flatMap(x=>x.dialogue);
   const dialogueCheck=compareDialogue(dialogue,options.expectedDialogue);
   errors.push(...dialogueCheck.errors);
-  return {ok:!errors.length,errors,facts:{duration,...asset,headings:ordered,sections:scan.sections,shots:scan.shots,continuous,mode,dialogue,dialogueCheck}};
+  return {ok:!errors.length,errors,facts:{formatProfile:'default',duration,...asset,headings:ordered,sections:scan.sections,shots:scan.shots,continuous,mode,dialogue,dialogueCheck}};
 }
 async function main() {
   const args=process.argv.slice(2),json=args.includes('--json'),preserveAssetNumbering=args.includes('--preserve-asset-numbering');
+  let formatProfile='default';
+  const ix=args.indexOf('--format');
+  if(ix>=0){formatProfile=args[ix+1];if(!formatProfile||formatProfile.startsWith('--'))throw Error('missing value for --format');args.splice(ix,2);}
   const files=args.filter(x=>!['--json','--preserve-asset-numbering'].includes(x));
-  if(files.length>1||files.some(x=>x.startsWith('--')))throw Error('Usage: validate-prompt.mjs [--json] [--preserve-asset-numbering] [file]');
+  if(files.length>1||files.some(x=>x.startsWith('--')))throw Error('Usage: validate-prompt.mjs [--json] [--format default|canvas-b] [--preserve-asset-numbering] [file]');
   let input;
   if(files.length)input=await readFile(path.resolve(files[0]),'utf8');
   else {const chunks=[];for await(const x of process.stdin)chunks.push(x);input=Buffer.concat(chunks).toString('utf8');}
-  const r=validatePrompt(input,{preserveAssetNumbering});
+  const r=validatePrompt(input,{preserveAssetNumbering,formatProfile});
   if(json)process.stdout.write(JSON.stringify(r,null,2)+'\n');
-  else process.stdout.write(r.ok?'valid seven-block structure (not generated-video validation)\n':r.errors.map(x=>x.code+': '+x.message).join('\n')+'\n');
+  else process.stdout.write(r.ok?(isCanvasB(formatProfile)?'valid canvas-b structure (not generated-video validation)\n':'valid seven-block structure (not generated-video validation)\n'):r.errors.map(x=>x.code+': '+x.message).join('\n')+'\n');
   if(!r.ok)process.exitCode=1;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{process.stderr.write(String(e.stack??e)+'\n');process.exitCode=1;});

@@ -1,4 +1,4 @@
-# Seedance 2.5 Director Compiler · 0.8.0
+# Seedance 2.5 Director Compiler · 0.9.0
 
 轻量导演设计与提示词编译。已确认内容保真转写；开放的新设计按需实读电影与大师知识。不是六环编排器，不增加确认轮次或生成后自检。
 
@@ -6,15 +6,16 @@
 
 长片可先通读剧本、粗排节拍；连续制作每轮只细设一个生成段，后段起态取自上一段选用成片的实际落点，而非上份设计的预期。见[分段路由](modules/orchestration.md#生成段边界闸门)。
 
-沿用唯一运行SOP＋[内置导演地基](modules/runtime-foundation.md)＋[外接知识流程](modules/external-knowledge.md)。常驻基础将信息藏露、剪影背景分离、明暗塑形和有据局部补光落实到设计；场景光场与导演逐镜受光分别交付，互不替代。原始完整手册与原有知识正文保留；编译不读固定戏例，本段质感跟随已定设计及本次选用的方法。匹配器独立使用，已有风格方向复用；素材/设计数据不直灌成稿。
+先确定本段唯一输出格式，再用[内置导演地基](modules/runtime-foundation.md)＋[外接知识流程](modules/external-knowledge.md)。常驻基础将信息藏露、剪影背景分离、明暗塑形和有据局部补光落实到设计；场景光场与导演逐镜受光分别交付，互不替代。原始完整手册与原有知识正文保留；编译不读固定戏例，本段质感跟随已定设计及本次选用的方法。匹配器独立使用，已有风格方向复用；素材/设计数据不直灌成稿。
 
 
 1. [SKILL.md](SKILL.md) 选择当前对象与设计/编译边界。
-2. [提示词编写 SOP](modules/prompt-writing-sop.md) 是每次设计、完整编译及正式改稿的必读骨干；同上下文且版本未变可复用。
-3. [唯一元模板](modules/prompt-template.md) 输出本段目标、参考绑定、空间、环境、时间线、声音、不可出错七块。
-4. [结构变体](references/writing/variants.md) 按模式/任务选用；[知识路由](modules/knowledge-routing.md) 和 [完整调用地图](references/writing/knowledge-map.md) 将具体设计问题连接到原有正文。
+2. [提示词编写 SOP](modules/prompt-writing-sop.md) 是默认格式的写作骨干；同上下文且版本未变可复用。
+3. **未选外接格式**：[默认元模板](modules/prompt-template.md) 输出本段目标、参考绑定、空间、环境、时间线、声音、不可出错七块。
+4. **本次提供或点名 “画布 B / 摄影方案优先”**：按[互斥格式入口](modules/output-format.md)读取 B 文档，跳过内置写作 SOP、默认编译说明和七块模板。只交 B 版，成稿里所有实传图片（含人物/场景）、视频、音频分别用小写 @image1、@video1、@audio1 等。可同时用已选的安吉光影方法，不把影片风格、片种、参数或安吉选择变成默认值；单独传安吉默认仍用基础格式。
+5. [结构变体](references/writing/variants.md) 按模式/任务选用；[知识路由](modules/knowledge-routing.md) 和 [完整调用地图](references/writing/knowledge-map.md) 将具体设计问题连接到原有正文。
 
-每条影视粗剪正文（含精简单镜和优化成稿）默认在【声音】写“无BGM（无配乐）”，在【不可出错】写“无字幕、无文字叠加。”。不删剧情中的对白、现场声或画内实物字；明确指定的配乐或叠字仅调整对应通道。
+每条影视粗剪正文都明确声音与叠字开关；在 B 的声音/交付位置写，不添基础栏目。基础格式（含精简单镜和优化成稿）默认在【声音】写“无BGM（无配乐）”，在【不可出错】写“无字幕、无文字叠加。”。不删剧情中的对白、现场声或画内实物字；明确指定的配乐或叠字仅调整对应通道。
 
 七块不是七张技术表。时间线每镜是必要摄影定位、起始画面、人物行动/说听反应、运镜与局部光声、结束状态的一段连贯叙述。共享信息不挤掉人物事件，也不逐镜重复固定尾句。标题写【0:00-0:04】镜头1；镜内靠事件而非秒表组织。
 
@@ -30,6 +31,6 @@
 
 ## 维护与发布
 
-开发用 `node --test tests/*.test.mjs`、`node scripts/validate-skill.mjs --json`、`node scripts/audit-knowledge-routes.mjs --json`、`git diff --check`；它们不是每次提示词生成的额外关卡。文本/链接/哈希验证不等于实际模型成片通过。两仓各自独立分发，不互设软链接。
+维护检查 B 成稿：`node scripts/validate-prompt.mjs <本段文件> --format canvas-b`；默认稿沿用原命令。开发用 `node --test tests/*.test.mjs`、`node scripts/validate-skill.mjs --json`、`node scripts/audit-knowledge-routes.mjs --json`、`git diff --check`；它们不是每次提示词生成的额外关卡。文本/链接/哈希验证不等于实际模型成片通过。两仓各自独立分发，不互设软链接。
 
 历史版本见 [CHANGELOG.md](CHANGELOG.md)。本轮知识源正文未改，不伪称全量重同步。按用户长期要求，本地验证后由维护主线程提交推送 GitHub。

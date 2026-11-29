@@ -10,6 +10,7 @@ export const DEFAULT_SKILL_ROOT = path.resolve(SCRIPT_DIR, "..");
 export const MAX_MASTER_INDEX_BYTES = 30000;
 
 const REQUIRED_FILES = [
+  "modules/output-format.md",
   "modules/prompt-writing-sop.md",
   "modules/prompt-template.md",
   "references/writing/knowledge-map.md",

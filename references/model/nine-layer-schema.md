@@ -2,7 +2,9 @@
 
 本路径保留给已有链接使用，不再存放九层或旧六部分模板。
 
-1. 每次设计/编译先读 [编写 SOP](../../modules/prompt-writing-sop.md)。
+本页列的是**默认格式**。已选 B 时按[输出格式](../../modules/output-format.md)直接取 B，跳过下列默认写作读取。
+
+1. 默认格式设计/编译先读 [编写 SOP](../../modules/prompt-writing-sop.md)。
 2. 写最终提示词依本场已定设计使用 [七块元模板](../../modules/prompt-template.md)。
 3. [模式与证据](../writing/modes-and-evidence.md) 区分全能参考与真实首尾帧槽位。
 4. [结构变体](../writing/variants.md) 按当前任务选择；[知识地图](../writing/knowledge-map.md) 接入影视与大师正文。
