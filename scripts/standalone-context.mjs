@@ -12,8 +12,8 @@ export function auditStandaloneContext(text,options={}){
   for(const q of lexInlineText(text,options).dialogue)
     for(let i=q.start;i<q.end;i++)if(mask[i]!=='\n'&&mask[i]!=='\r')mask[i]=' ';
   const narration=mask.join('');
-  const canvas=['canvas-b','canvas-b@1.0.0'].includes(options.formatProfile);
-  const headings=[...narration.matchAll(canvas?/^\\s*【([^】\\n]+)】/gmu:BLOCK)].map(m=>({index:m.index,name:m[1]}));
+  const canvas=['canvas-b','canvas-b@1.1.0'].includes(options.formatProfile);
+  const headings=[...narration.matchAll(canvas?/^[ \t]*【([^】\n]+)】/gmu:BLOCK)].map(m=>({index:m.index,name:m[1]}));
   const findings=[];
   const add=(code,index,excerpt)=>findings.push({code,line:text.slice(0,index).split('\n').length,
     section:headings.filter(h=>h.index<=index).at(-1)?.name??'outside',excerpt});
@@ -27,7 +27,7 @@ export function auditStandaloneContext(text,options={}){
   const bindingStart=headings.findIndex(h=>h.name===(canvas?'全局核心基础设定':'参考绑定'));
   const bindingText=bindingStart<0?'':narration.slice(headings[bindingStart].index,(canvas?headings.find(h=>/^(?:\d+(?:\.\d+)?\s*秒)?分镜设计$/u.test(h.name))?.index:headings[bindingStart+1]?.index)??narration.length);
   const tokens=new Set([...bindingText.matchAll(ASSET)].map(m=>m[0]));
-  const supplied=new Set(options.suppliedAssetTokens??[]);
+  const supplied=new Set(Array.isArray(options.suppliedAssetTokens)?options.suppliedAssetTokens:[]);
   if(options.suppliedAssetTokens!==undefined)
     for(const m of narration.matchAll(ASSET))if(!supplied.has(m[0]))add('ASSET_NOT_SUBMITTED',m.index,m[0]);
   const layout=new Set((options.layoutAssetTokens??[]).filter(t=>tokens.has(t)&&supplied.has(t)));
@@ -37,10 +37,13 @@ export function auditStandaloneContext(text,options={}){
   // Photographic T/F stops are not seat/grid IDs. Use nearby optical context,
   // never exempt a user-declared symbol or an unrelated seat marked T4.
   function optical(m){
-    if(!/^[TF]\d+$/u.test(m[0]))return false;
-    const left=narration.slice(Math.max(0,m.index-48),m.index).split(/[。；;\n]/u).at(-1);
+    const left=narration.slice(Math.max(0,m.index-55),m.index).split(/[。；;\n]/u).at(-1);
     const right=narration.slice(m.index+m[0].length,m.index+m[0].length+16);
-    return /(?:光圈|通光值|曝光|\d\s*mm|镜头参数)[^\n。；;]{0,16}$/iu.test(left)||/^\s*(?:光圈|档光圈)/u.test(right);
+    if(/^\s*(?:号?(?:座位|座椅|座|席位|排|柜|门牌))/u.test(right)||/(?:座位|座椅|编号|座号|席位)\s*[:：]?\s*$/u.test(left))return false;
+    if(/^[TF]\d+$/u.test(m[0]))return /(?:光圈|通光值|曝光|\d\s*mm|镜头参数)[^。；;\n]{0,20}$/iu.test(left)||/^\s*(?:光圈|档光圈)/u.test(right);
+    if(/^S\d+$/u.test(m[0]))return /(?:Cooke|库克)\s*$/iu.test(left)&&/^\/i\b/iu.test(right);
+    if(/^V\d+$/u.test(m[0]))return /(?:Kodak|柯达|Vision)\s*$/iu.test(left)&&/^\s*\d+(?:D|T)\b/iu.test(right);
+    return false;
   }
   const symbols=new Map((options.internalSymbols??[]).map(s=>[s.id,s]));
   for(const m of narration.matchAll(/\b(?:(?:LOOK|SS|SH|BEAT)[-_]?\d+|[A-Z]\d+)\b/gu))
@@ -48,7 +51,8 @@ export function auditStandaloneContext(text,options={}){
   for(const symbol of symbols.values()){
     if(!symbol.id)continue;
     const pattern=new RegExp(`(?<![A-Za-z0-9_])${escape(symbol.id)}(?![A-Za-z0-9_])`,'gu');
-    const hits=[...narration.matchAll(pattern)];if(!hits.length)continue;
+    const explicit=(options.internalSymbols??[]).some(s=>s.id===symbol.id);
+    const hits=[...narration.matchAll(pattern)].filter(m=>explicit||!optical(m));if(!hits.length)continue;
     // A visible label needs evidence from an actually supplied + bound asset,
     // or an explicit physical definition in this prompt (not an internal memory).
     const visibleAsset=symbol.visibleInAsset===true&&tokens.has(symbol.sourceAsset)&&supplied.has(symbol.sourceAsset);

@@ -7,11 +7,68 @@ const BOARD=/^(?:(\d+(?:\.\d+)?)\s*秒)?分镜设计$/u;
 const NODE=/^\s*【(\d{1,2}:\d{2}(?:\.\d+)?)\s*[-–—~～至]\s*(\d{1,2}:\d{2}(?:\.\d+)?)\s*[｜|]\s*([^【】\n]+)】\s*(.*)$/u;
 const OTHER_FORMAT=/^(?:本段目标|参考绑定|时间线|不可出错|(?:可直接复制|最终整合|一段式|整合执行).*)$/u;
 const TIMING_LINE=/^\s*【\s*(?:\d+(?:[:：.]|\s*[s秒]\s*[-—–])|镜头\s*\d)/u;
-export const isCanvasB = id=>id==='canvas-b'||id==='canvas-b@1.0.0';
+// Canonical, published canvas-b@1.1.0. These are field identities, not prescribed values.
+const B_VERSION='canvas-b@1.1.0';
+const rows = {
+  global:{时长:'时长|总时长',画幅:'画幅|宽高比',风格:'风格|成片质感|整体风格',场景:'场景|场景参考|场景锁定'},
+  camera:{摄影机:'摄影机|摄影机机身|机身',记录格式:'记录格式|录制格式',输出:'输出|成片输出|输出规格',帧率:'帧率',快门:'快门|快门角度',镜头组:'镜头组|镜头',焦段逻辑:'焦段逻辑|焦段配置|焦段分配|主要焦段',光圈:'光圈',白平衡:'白平衡',滤镜:'滤镜',色彩流程:'色彩流程|色彩管线',胶片倾向:'胶片倾向|胶片模拟倾向|胶片质感|色彩风格',调色方向:'调色方向|调色取向'},
+  light:{主光逻辑:'主光逻辑|主光',补光逻辑:'补光逻辑|补光',明暗与轮廓:'明暗与轮廓|明暗塑形与轮廓',光色与区域:'光色与区域|光色分区'},
+  event:{景别:'景别',焦段:'焦段',机位:'机位|摄影机机位',构图:'构图|画面构图',运镜:'运镜|镜头语言|摄影机运动',表演与动作:'表演与动作|动作与表演|画面动作|表演|动作设计',台词:'台词|对白'}
+};
+const sectionName=s=>s.name.split(/[｜|]/u,1)[0].trim();
+const allKeys = new Set(Object.values(rows).flatMap(group=>Object.values(group).flatMap(x=>x.split('|'))));
+const rowRE=/^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?([^：【】\n：:]{1,18}?)(?:\*\*)?[ \t]*[：:][ \t]*(.*)$/u;
+function rowHead(line){
+  const m=rowRE.exec(line); if (!m) return null;
+  const key=m[1].trim().replace(/^(?:台词|对白)[（(][^）)]{1,6}[）)]$/u,'台词');
+  return {key, value:m[2].trim()};
+}
+function filled(value,key){
+  const clean=value.replace(/[，、。\s,.:：；;！!]+$/gu,'').trim();
+  if (!clean || /^(?:[—–…_*？?./\-]+|N\/?A|TBD|TODO|NULL|待定.*|待填.*|略|未定|不详|随意|填写.*|（略）|同上|另见上文|见上|按需(?:填写)?|按需选择|按本场(?:决定|设计)?|根据场景|按实际情况|与上相同|不适用|无关|省略|.+(?:填写在此))$/iu.test(clean))return false;
+  if(/^(?:无|无镜|不用|不加|否)$/u.test(clean))return ['滤镜','胶片倾向','台词'].includes(key);
+  if(/^(?:电影级(?:质感)?|电影感|高级(?:感)?|真实自然|随场景变化|按场景选择|正常|常规|专业|照常|如上|根据摄影需要)$/u.test(clean))return false;
+  return clean!==key;
+}
+// Target format uses one labelled field per row. Explicit next-row values are allowed;
+// a new heading/asset/known label always starts a new field and never fills the preceding one.
+function fieldMap(body, type, add, line, description){
+  const aliases=new Map(Object.entries(rows[type]).flatMap(([key,v])=>v.split('|').map(x=>[x,key])));
+  const map=new Map();let field=null;
+  for(const ln of body.split('\n')){
+    if(/^\s*(?:【|@)/u.test(ln)){field=null;continue;}
+    const h=rowHead(ln);
+    if(h&&allKeys.has(h.key)){
+      const key=aliases.get(h.key);
+      if(!key){field=null;continue;}
+      if(map.has(key))add('B_FIELD_DUPLICATE',description+' 重复 '+key,line);
+      field={text:h.value};map.set(key,field);continue;
+    }
+    if(h&&field&&!field.text && type!=='camera'){field=null;continue;}
+    if(field&&ln.trim()) field.text+=(field.text?'\n':'')+ln.trim();
+  }
+  for(const k of Object.keys(rows[type])){
+    if(type==='event'&&k==='台词'&&!map.has(k))continue;
+    if(!map.has(k))add('B_FIELD_MISSING',description+' 缺少逐行字段：'+k,line);
+    else if(!filled(map.get(k).text,k))add('B_FIELD_EMPTY',description+' 字段需要本场具体值：'+k,line);
+  }
+  return Object.fromEntries([...map].map(([k,v])=>[k,v.text]));
+}
+// Remove just the recognized speech label, not the actual speaker or quoted text. Replace
+// characters by spaces so lexical offsets remain meaningful.
+function speechScan(input,options){
+  const s=input.replace(/^([ \t]*(?:[-*][ \t]+)?(?:\*\*)?(?:台词|对白)(?:[（(][^\n）)]{1,6}[）)])?(?:\*\*)?[ \t]*[：:][ \t]*)/gmu,m=>' '.repeat(m.length));
+  const named=[...input.matchAll(/^[ \t]*(?:台词|对白)(?:[（(][^\n）)]{1,6}[）)])?[：:][ \t]*([\p{Script=Han}A-Za-z][\p{Script=Han}A-Za-z ·]{0,11}?)(?:[（(][^\n）)]{1,10}[）)])?\s*[：:]\s*[“"]/gmu)].map(m=>m[1].trim()).filter(n=>!/(?:说|问|答|喊|念|叫|道|应|读|低语|嘀咕|提醒|轻声|低声|回应)$/u.test(n)&&n.length<=7);
+  return lexInlineText(s,{...options,speakerNames:[...(options.speakerNames??[]),...named]});
+}
+
+export const isCanvasB=id=>id==='canvas-b'||id===B_VERSION;
 export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}){
   const errors=[],add=(code,message,line)=>errors.push({code,message,...(line?{line}:{})});
-  const lines=text.split('\n'), lex=lexInlineText(text,options), marked=lex.structuralText.split('\n');
+  const lines=text.split('\n'), lex=speechScan(text,options), marked=lex.structuralText.split('\n');
   errors.push(...lex.errors);
+  if(/(?:按|见|依照|参照|参考|来自)\s*(?:图片|图像|图|视频|音频)[一二三四五六七八九十]+(?=[的中里\s，,。；;]|站位|位置|布局|场景|人物|光源|$)|(?:^|[\s，,：:（(])(?:图片|图像|图|视频|音频)[一二三四五六七八九十]+\s*(?=[=＝：:]|中的|所示|作为|提供|用于)/mu.test(lex.structuralText))
+    add('ASSET_TOKEN_FORMAT','素材引用使用实际 @imageN、@videoN 或 @audioN；不使用中文图号');
   const sections=[],shots=[]; let current=null;
   function flush(){if(!current)return;current.body=[current.inlineBody,...lines.slice(current.line,current.until)].filter(Boolean).join('\n').trim();}
   for(let i=0;i<lines.length;i++){
@@ -39,6 +96,16 @@ export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}
   if(beforeGlobal.length>1||(beforeGlobal.length===1&&!/^【[^】]+】$/u.test(beforeGlobal[0].trim())))add('PROMPT_PREFIX','optional one-line scene title then global setup');
   if(boards.length!==1||!global||!board||board.line<=global.line)add('B_BOARD','expected one 【N秒分镜设计】 following the global setup');
   if(!shots.length)add('SHOT_MISSING','no actual timed event in B output');
+  const spec=[['全局核心基础设定',gl,'global'],['摄影机参数',sections.filter(s=>sectionName(s)==='摄影机参数'),'camera'],['光线设计',sections.filter(s=>sectionName(s)==='光线设计'),'light'],['分镜设计',boards,null],['声音设计',sections.filter(s=>sectionName(s)==='声音设计'),null]];
+  let prev=0;
+  for(const [name,found,group] of spec){
+    if(found.length!==1){add('B_SECTION','必须且仅有一个【'+name+'】');continue;}
+    const section=found[0];
+    if(section.line<=prev)add('B_SECTION_ORDER','B 版式顺序：全局、摄影机、光线、时间分镜、声音',section.line);
+    prev=section.line;
+    if(group)section.fields=fieldMap(section.body,group,add,section.line,name);
+    if(name==='声音设计'&&!section.body.trim())add('B_FIELD_EMPTY','声音设计为空',section.line);
+  }
   const delta=(a,b)=>Math.abs(a-b)>1e-7;
   for(const [i,shot] of shots.entries()){
     if(!BOARD.test(shot.parent))add('SHOT_LOCATION','timed event outside B storyboard',shot.line);
@@ -46,7 +113,13 @@ export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}
     if(!i&&shot.start!==0)add('SHOT_START','begin the generation segment at zero',shot.line);
     if(i&&delta(shot.start,shots[i-1].end))add(shot.start<shots[i-1].end?'SHOT_TIME_OVERLAP':'SHOT_TIME_GAP','adjacent time windows must meet',shot.line);
     if(!shot.body)add('EVENT_EMPTY','give the visible action and camera decision',shot.line);
-    const q=lexInlineText(shot.body,options);
+    shot.fields=fieldMap(shot.body,'event',add,shot.line,shot.title);
+    const q=speechScan(shot.body,options);
+    const speechValue=shot.fields.台词??'', qField=speechScan('台词：'+speechValue,options);
+    if(q.dialogue.length!==qField.dialogue.length || q.dialogue.some((d,i)=>qField.dialogue[i]?.text!==d.text) || (q.dialogue.length && !shot.fields.台词))
+      add('B_DIALOGUE_FIELD','有对白时把发声人和原句写在本时段的台词行；不用在表演中再念一次',shot.line);
+    if(shot.fields.台词 && !/(?:^无(?:对白|台词)?[。.]?$)|(?:^静默[。.]?$)/u.test(speechValue) && (!qField.dialogue.length||qField.dialogue.some(d=>!d.speaker)))
+      add('B_DIALOGUE_CUE','台词行须指明说话人并给出引号内的实际台词',shot.line);
     shot.structuralBody=q.structuralText;shot.dialogue=q.dialogue;delete shot.until;delete shot.parent;
   }
   const duration=shots.at(-1)?.end??null;
@@ -62,7 +135,7 @@ export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}
   const declaredCount=[...((title+'\n'+globalText).matchAll(/(?:^|[｜|，,；;：:\s。])(?:共\s*)?(\d+)\s*(?:个镜头|镜)(?=[｜|】\s，,。；;]|$)/gu))].map(m=>Number(m[1]));
   const count=continuous&&shots.length?1:shots.length;
   if(declaredCount.some(n=>n!==count)||(options.expectedShotCount!==undefined&&options.expectedShotCount!==count))add('DECLARED_SHOT_COUNT','stated/locked shot count differs from visible storyboard; one-take phases count as one shot');
-  if(continuous&&shots.some(s=>/(?:硬切到|立即硬切|硬切至|切到镜头|反打切入|画面硬切)/u.test(s.structuralBody.replace(/(?:不|无|禁止)(?:硬切到|硬切至|硬切|切到镜头)/gu,''))))add('CONTINUOUS_CUT','explicit edit conflicts with the declared continuous take');
+  if(continuous&&shots.some(s=>/(?:硬切|切到镜头|反打切入|画面切[至到]|匹配剪辑)/u.test(s.structuralBody.replace(/(?:不(?:做|作|要)?|无|禁止)(?:硬切(?:到|至)?|切到镜头|匹配剪辑)/gu,''))))add('CONTINUOUS_CUT','explicit edit conflicts with the declared continuous take');
   for(const [i,s] of shots.entries()){s.dialogue=s.dialogue.map(q=>({...q,shot_id:'S'+(continuous?1:i+1)}));s.utterances=s.dialogue;}
   const dialogue=shots.flatMap(s=>s.dialogue), dialogueCheck=compareDialogue(dialogue,options.expectedDialogue); errors.push(...dialogueCheck.errors);
   if(lex.dialogue.length!==dialogue.length)add('DIALOGUE_REFERENCE_LOCATION','spoken dialogue belongs at its timed event, once');
@@ -72,7 +145,7 @@ export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}
   if(options.requireNoBgm!==false&&!/(?:无|没有|不加|不用|不生成|禁止(?:生成)?)(?:任何)?\s*(?:BGM|配乐|背景音乐)/iu.test(lex.structuralText))add('B_SOUND_DELIVERY','state 无BGM for sync-sound delivery');
   if(options.requireNoSubtitles!==false&&!/(?:无|没有|不加|不用|不出|不生成|禁止(?:生成|出现)?)(?:任何)?\s*字幕/u.test(lex.structuralText))add('B_CAPTION_DELIVERY','state 无字幕 for subtitle-free delivery');
   if(/[{}]|〈[^〉\n]+〉/u.test(lex.structuralText))add('UNFILLED_SLOT','fill template slots before delivery');
-  for(const f of auditStandaloneContext(text,options).findings)if(!errors.some(e=>e.code===f.code&&e.message.includes(f.excerpt)))add(f.code,f.excerpt,f.line);
+  for(const f of auditStandaloneContext(text,{...options,scope:'final',formatProfile:B_VERSION}).findings)if(!errors.some(e=>e.code===f.code&&e.message.includes(f.excerpt)))add(f.code,f.excerpt,f.line);
   for(const s of sections)delete s.until;
-  return {ok:!errors.length,errors,facts:{formatProfile:'canvas-b@1.0.0',duration,headings:sections.map(s=>s.name),sections,shots,shotCount:count,continuous,mode:options.generationMode??null,dialogue,dialogueCheck,...asset}};
+  return {ok:!errors.length,errors,facts:{formatProfile:B_VERSION,duration,headings:sections.map(s=>s.name),sections,shots,shotCount:count,continuous,mode:options.generationMode??null,dialogue,dialogueCheck,...asset}};
 }
