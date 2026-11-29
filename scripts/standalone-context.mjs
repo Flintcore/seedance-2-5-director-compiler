@@ -12,7 +12,7 @@ export function auditStandaloneContext(text,options={}){
   for(const q of lexInlineText(text,options).dialogue)
     for(let i=q.start;i<q.end;i++)if(mask[i]!=='\n'&&mask[i]!=='\r')mask[i]=' ';
   const narration=mask.join('');
-  const canvas=['canvas-b','canvas-b@1.1.0'].includes(options.formatProfile);
+  const canvas=['canvas-b','canvas-b@1.2.0'].includes(options.formatProfile);
   const headings=[...narration.matchAll(canvas?/^[ \t]*【([^】\n]+)】/gmu:BLOCK)].map(m=>({index:m.index,name:m[1]}));
   const findings=[];
   const add=(code,index,excerpt)=>findings.push({code,line:text.slice(0,index).split('\n').length,

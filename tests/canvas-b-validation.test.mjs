@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {validatePrompt} from '../scripts/validate-prompt.mjs';
+import {validatePrompt,validateCanvasBDelivery} from '../scripts/validate-prompt.mjs';
 import {auditStandaloneContext} from '../scripts/standalone-context.mjs';
 const read=n=>readFileSync(new URL('./fixtures/'+n,import.meta.url),'utf8').trimEnd();
 const fixture=read('canvas-b-fielded.txt'), one=read('canvas-b-oneshot.txt'),legacy=read('canvas-b-rejected-prose.txt');
@@ -10,10 +10,10 @@ const v=(s=fixture,o=opts)=>validatePrompt(s,o);
 function ok(s,o){let r=v(s,o);assert.ok(r.ok,JSON.stringify(r.errors));return r.facts;}
 function no(s,code,o){assert.ok(v(s,o).errors.some(e=>e.code===code),code+' '+JSON.stringify(v(s,o).errors));}
 test('direct fielded B only when selected; old prose is a failed reading, not backwards-compatible B',()=>{
-  const f=ok();assert.equal(f.formatProfile,'canvas-b@1.1.0');assert.equal(f.duration,8);assert.equal(f.shotCount,2);
+  const f=ok();assert.equal(f.formatProfile,'canvas-b@1.2.0');assert.equal(f.duration,8);assert.equal(f.shotCount,2);
   assert.equal(f.shots[1].utterances[0].speaker,'林岚');no(fixture,'SECTION_MISSING',{});
-  for(const id of ['canvas-b@1.0.0','canvas-b@9'])no(fixture,'FORMAT_PROFILE_UNKNOWN',{formatProfile:id});
-  ok(fixture,{...opts,formatProfile:'canvas-b@1.1.0'});no(legacy,'B_FIELD_MISSING',{formatProfile:'canvas-b'});
+  for(const id of ['canvas-b@1.0.0','canvas-b@1.1.0','canvas-b@9'])no(fixture,'FORMAT_PROFILE_UNKNOWN',{formatProfile:id});
+  ok(fixture,{...opts,formatProfile:'canvas-b@1.2.0'});no(legacy,'B_FIELD_MISSING',{formatProfile:'canvas-b'});
   no(fixture+'\n【本段目标】\n另写一次。','MIXED_FORMAT');no(fixture+'\n【最终整合执行版】\n重来。','MIXED_FORMAT');
 });
 const groups=[['时长','画幅','风格','场景'],['摄影机','记录格式','输出','帧率','快门','镜头组','焦段逻辑','光圈','白平衡','滤镜','色彩流程','胶片倾向','调色方向'],['主光逻辑','补光逻辑','明暗与轮廓','光色与区域'],['景别','焦段','机位','构图','运镜','表演与动作']];
@@ -59,4 +59,49 @@ test('spelling as well as real upload required, including invalid manifest feedb
 test('text-only, start/end frames, or reference-only is independent of B',()=>{
   const s=fixture.split('\n').filter(line=>!line.startsWith('@')).join('\n');ok(s,{formatProfile:'canvas-b',generationMode:'text',suppliedAssetTokens:[]});no(fixture,'MODE_ASSETS',{...opts,generationMode:'text'});
   const frames=s.replace('【摄影机参数】','@image1 = 开始帧，门半掩。\n@image2 = 结束帧，门全开。\n【摄影机参数】');ok(frames,{formatProfile:'canvas-b',generationMode:'first_last'});no(frames.replace('开始帧','仅作参考'),'MODE_FRAME_CONFLICT',{formatProfile:'canvas-b',generationMode:'first_last'});
+});
+
+test('actual 1.1 tailor prompt cannot pass 1.2 just for its excellent camera fields',()=>{
+ const bad=v(read('canvas-b-rejected-mixed-sound.txt'),{formatProfile:'canvas-b'});
+ assert.equal(bad.ok,false);
+ for(const row of ['对白','环境声','动作声'])assert.ok(bad.errors.some(e=>e.code==='B_SOUND_ROW'&&e.message.includes(row)));
+ for(const heading of ['表演重点','群演设计','负向限制'])assert.ok(bad.errors.some(e=>e.code==='B_SECTION'&&e.message.includes('【'+heading+'】')));
+ assert.ok(!bad.errors.some(e=>e.code==='B_FIELD_MISSING'));
+});
+test('sound lines name distinct audible facts; tails stay visible and cannot be empty or duplicates',()=>{
+ for(const row of ['对白','环境声','动作声']){
+   const line=fixture.split('\n').find(x=>x.startsWith(row+'：')&&fixture.indexOf(x)>fixture.indexOf('【声音设计】'));assert.ok(line);
+   no(fixture.replace(line,'说明：'+line),'B_SOUND_ROW');
+   for(const empty of ['','视情况','待定','声音有层次'])no(fixture.replace(line,row+'：'+empty),'B_SOUND_VALUE');
+   no(fixture.replace(line,line+'\n'+line),'B_SOUND_DUPLICATE');
+ }
+ no(fixture.replace(/对白：林岚对陈默说话.*$/mu,'对白：无对白。'),'B_SOUND_CONFLICT');
+ no(fixture.replace('无旁白、',''),'B_NARRATION_DELIVERY');
+ ok(fixture.replace('无旁白、',''),{...opts,requireNoNarration:false});
+ for(const name of ['表演重点','群演设计','负向限制']){
+   const header='【'+name+'】', last=fixture.indexOf(header), next=fixture.indexOf('\n【',last+header.length);
+   const end=next<0?fixture.length:next, body=fixture.slice(last+header.length,end);
+   no(fixture.replace(header,'【别的名字】'),'B_SECTION');
+   no(fixture.slice(0,last+header.length)+'\n待定。'+fixture.slice(end),'B_TAIL_CONTENT');
+   no(fixture.replace(header,header+'\n'+body+'\n'+header),'B_SECTION');
+ }
+ ok(fixture.replace('值班室里只有林岚和陈默。','没有群演。'));
+ no(fixture.replace('【群演设计】','【负向限制】').replace('【负向限制】\n伞留在门内','【群演设计】\n伞留在门内'),'B_SECTION_ORDER');
+ no(fixture+'\n【可直接复制的一段式成片提示词】\n又一份。','MIXED_FORMAT');
+ no(fixture+'\n## 【可直接复制的一段式成片提示词】\n又一份。','MIXED_FORMAT');
+ no(fixture+'\n**【可直接复制的一段式成片提示词】**\n又一份。','MIXED_FORMAT');
+});
+const para='8秒，共2镜。@image1 定林岚，@image2 定值班室布局，@video1 定运镜节奏，@audio1 定林岚音色。第一镜林岚松开桌上的纸，纸角翘起来；硬切到门边。林岚看着伞说：“你先走。”陈默把伞靠回墙边，伞柄碰了一下墙。窗外有风。无BGM、无旁白、无字幕。';
+test('an optional separate copy-only paragraph is checked against the accepted detail; a hybrid is not a detail',()=>{
+ let p=validateCanvasBDelivery(fixture,para,opts);assert.ok(p.ok,JSON.stringify(p.errors));
+ assert.equal(p.compact.facts.dialogue[0].speaker,'林岚');
+ assert.ok(validateCanvasBDelivery(fixture,para,{...opts,compactAnchors:['桌上的纸','墙边']}).ok);
+ for(const [body,code] of [
+  ['【可直接复制的一段式成片提示词】\n'+para,'B_COMPACT_FORM'],[para.replace('8秒','9秒'),'B_COMPACT_DURATION'],[para.replace('共2镜','一镜到底'),'B_COMPACT_EDIT'],
+  [para.replace('@audio1','@audio2'),'ASSET_NOT_SUBMITTED'],[para.replace('@audio1 定林岚音色。',''),'ASSET_BINDING_MISSING'],
+  [para.replace('你先走。','别走。'),'DIALOGUE_LOCK'],[para.replace('林岚看着伞说','陈默看着伞说'),'DIALOGUE_LOCK'],
+  [para.replace('无BGM、',''),'B_SOUND_DELIVERY'],[para.replace('无旁白、',''),'B_NARRATION_DELIVERY']
+ ]){const r=validateCanvasBDelivery(fixture,body,opts);assert.ok(r.errors.some(e=>e.code===code),JSON.stringify([code,r.errors]));}
+ assert.ok(!validateCanvasBDelivery(fixture,para,{...opts,compactAnchors:['鱼群']}).ok);
+ assert.ok(!validateCanvasBDelivery(para,para,opts).ok);assert.ok(!validateCanvasBDelivery(fixture,para,{formatProfile:'default'}).ok);
 });
