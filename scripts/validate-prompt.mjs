@@ -185,7 +185,7 @@ export function validatePrompt(input,options={}) {
 }
 export function validateCanvasBDelivery(detail,paragraph,options={}){
   const formatProfile=options.formatProfile??'canvas-b',source=normalize(detail);
-  if(!isCanvasB(formatProfile))return {ok:false,errors:[{code:'FORMAT_PROFILE_UNKNOWN',message:'单双稿对照只用于当前画布 B'}]};
+  if(!isCanvasB(formatProfile))return {ok:false,errors:[{code:'FORMAT_PROFILE_UNKNOWN',message:'单双稿对照只用于摄影方法论格式'}]};
   const detailResult=validatePrompt(source,{...options,formatProfile});
   if(!detailResult.ok)return {ok:false,errors:detailResult.errors,detail:detailResult};
   const compact=checkCompact(detailResult,paragraph,options,{assetContract,modeCheck,detail:source});
@@ -197,15 +197,15 @@ async function main() {
   const ix=args.indexOf('--format');
   if(ix>=0){formatProfile=args[ix+1];if(!formatProfile||formatProfile.startsWith('--'))throw Error('missing value for --format');args.splice(ix,2);}
   let paragraphFile=null;const j=args.indexOf('--paragraph');
-  if(j>=0){paragraphFile=args[j+1];if(!isCanvasB(formatProfile)||!paragraphFile||paragraphFile.startsWith('--'))throw Error('--paragraph requires --format canvas-b and a separate compact file');args.splice(j,2);}
+  if(j>=0){paragraphFile=args[j+1];if(!isCanvasB(formatProfile)||!paragraphFile||paragraphFile.startsWith('--'))throw Error('--paragraph 需搭配 --format 摄影方法论格式，并单独指定一段式文件');args.splice(j,2);}
   const files=args.filter(x=>!['--json','--preserve-asset-numbering'].includes(x));
-  if(files.length>1||files.some(x=>x.startsWith('--')))throw Error('Usage: validate-prompt.mjs [--json] [--format default|canvas-b] [--preserve-asset-numbering] [--paragraph compact-file] [file]');
+  if(files.length>1||files.some(x=>x.startsWith('--')))throw Error('Usage: validate-prompt.mjs [--json] [--format default|摄影方法论格式|canvas-b] [--preserve-asset-numbering] [--paragraph compact-file] [file]');
   let input;
   if(files.length)input=await readFile(path.resolve(files[0]),'utf8');
   else {const chunks=[];for await(const x of process.stdin)chunks.push(x);input=Buffer.concat(chunks).toString('utf8');}
   const r=paragraphFile ? validateCanvasBDelivery(input,await readFile(path.resolve(paragraphFile),'utf8'),{preserveAssetNumbering,formatProfile}) : validatePrompt(input,{preserveAssetNumbering,formatProfile});
   if(json)process.stdout.write(JSON.stringify(r,null,2)+'\n');
-  else process.stdout.write(r.ok?(paragraphFile?'valid canvas-b detail and compact anchors (not generated-video validation)\n':isCanvasB(formatProfile)?'valid canvas-b structure (not generated-video validation)\n':'valid seven-block structure (not generated-video validation)\n'):r.errors.map(x=>x.code+': '+x.message).join('\n')+'\n');
+  else process.stdout.write(r.ok?(paragraphFile?'摄影方法论格式：详稿与一段式关键内容校验通过（非成片验证）\n':isCanvasB(formatProfile)?'摄影方法论格式：文本结构校验通过（非成片验证）\n':'valid seven-block structure (not generated-video validation)\n'):r.errors.map(x=>x.code+': '+x.message).join('\n')+'\n');
   if(!r.ok)process.exitCode=1;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{process.stderr.write(String(e.stack??e)+'\n');process.exitCode=1;});

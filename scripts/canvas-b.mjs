@@ -1,5 +1,5 @@
-// Canvas B 1.x: inspect the final visible text directly, not a seven-block re-render.
-import {auditStandaloneContext} from './standalone-context.mjs';
+// 摄影方法论格式 1.x: inspect the final visible text directly, not a seven-block re-render.
+import {auditStandaloneContext,B_VERSION} from './standalone-context.mjs';
 import {lexInlineText} from './inline-dialogue.mjs';
 import {compareDialogue} from './dialogue-baseline.mjs';
 const HEADER=/^\s*【([^【】\n]+)】\s*(.*?)\s*$/u;
@@ -8,7 +8,7 @@ const NODE=/^\s*【(\d{1,2}:\d{2}(?:\.\d+)?)\s*[-–—~～至]\s*(\d{1,2}:\d{2}
 const OTHER_FORMAT=/^(?:本段目标|参考绑定|时间线|不可出错|(?:可直接复制|最终整合|一段式|整合执行).*)$/u;
 const TIMING_LINE=/^\s*【\s*(?:\d+(?:[:：.]|\s*[s秒]\s*[-—–])|镜头\s*\d)/u;
 // Canonical, published canvas-b@1.2.0. These are field identities, not prescribed values.
-const B_VERSION='canvas-b@1.2.0';
+export {isCanvasB,B_VERSION} from './standalone-context.mjs';
 const rows = {
   global:{时长:'时长|总时长',画幅:'画幅|宽高比',风格:'风格|成片质感|整体风格',场景:'场景|场景参考|场景锁定'},
   camera:{摄影机:'摄影机|摄影机机身|机身',记录格式:'记录格式|录制格式',输出:'输出|成片输出|输出规格',帧率:'帧率',快门:'快门|快门角度',镜头组:'镜头组|镜头',焦段逻辑:'焦段逻辑|焦段配置|焦段分配|主要焦段',光圈:'光圈',白平衡:'白平衡',滤镜:'滤镜',色彩流程:'色彩流程|色彩管线',胶片倾向:'胶片倾向|胶片模拟倾向|胶片质感|色彩风格',调色方向:'调色方向|调色取向'},
@@ -91,7 +91,6 @@ function speechScan(input,options){
   return lexInlineText(s,{...options,speakerNames:[...(options.speakerNames??[]),...named]});
 }
 
-export const isCanvasB=id=>id==='canvas-b'||id===B_VERSION;
 export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}){
   const errors=[],add=(code,message,line)=>errors.push({code,message,...(line?{line}:{})});
   const lines=text.split('\n'), lex=speechScan(text,options), marked=lex.structuralText.split('\n');
@@ -128,13 +127,13 @@ export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}
   const beforeGlobal=text.split('\n').slice(0,(global?.line??1)-1).filter(s=>s.trim());
   if(beforeGlobal.length>1||(beforeGlobal.length===1&&!/^【[^】]+】$/u.test(beforeGlobal[0].trim())))add('PROMPT_PREFIX','optional one-line scene title then global setup');
   if(boards.length!==1||!global||!board||board.line<=global.line)add('B_BOARD','expected one 【N秒分镜设计】 following the global setup');
-  if(!shots.length)add('SHOT_MISSING','no actual timed event in B output');
+  if(!shots.length)add('SHOT_MISSING','摄影方法论格式缺少带时间的分镜');
   const spec=[['全局核心基础设定',gl,'global'],['摄影机参数',sections.filter(s=>sectionName(s)==='摄影机参数'),'camera'],['光线设计',sections.filter(s=>sectionName(s)==='光线设计'),'light'],['分镜设计',boards,null],['声音设计',sections.filter(s=>sectionName(s)==='声音设计'),null],...TAIL_NAMES.map(n=>[n,sections.filter(s=>sectionName(s)===n),null])];
   let prev=0;
   for(const [name,found,group] of spec){
     if(found.length!==1){add('B_SECTION','必须且仅有一个【'+name+'】');continue;}
     const section=found[0];
-    if(section.line<=prev)add('B_SECTION_ORDER','B 版式顺序：全局、摄影机、光线、时间分镜、声音设计、表演重点、群演设计、负向限制',section.line);
+    if(section.line<=prev)add('B_SECTION_ORDER','摄影方法论格式的栏目顺序：全局、摄影机、光线、时间分镜、声音设计、表演重点、群演设计、负向限制',section.line);
     prev=section.line;
     if(group)section.fields=fieldMap(section.body,group,add,section.line,name);
     if(name==='声音设计')checkSound(section,options,add);
@@ -142,7 +141,7 @@ export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}
   }
   const delta=(a,b)=>Math.abs(a-b)>1e-7;
   for(const [i,shot] of shots.entries()){
-    if(!BOARD.test(shot.parent))add('SHOT_LOCATION','timed event outside B storyboard',shot.line);
+    if(!BOARD.test(shot.parent))add('SHOT_LOCATION','时间卡须写在摄影方法论格式的分镜设计中',shot.line);
     if(shot.start===null||shot.end===null||shot.end<=shot.start)add('SHOT_TIME_FORMAT','invalid time range',shot.line);
     if(!i&&shot.start!==0)add('SHOT_START','begin the generation segment at zero',shot.line);
     if(i&&delta(shot.start,shots[i-1].end))add(shot.start<shots[i-1].end?'SHOT_TIME_OVERLAP':'SHOT_TIME_GAP','adjacent time windows must meet',shot.line);
@@ -176,7 +175,7 @@ export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}
   if(dialogue.length&&/^(?:无(?:对白|台词)|无人说话|没有(?:人声|对白|台词)|全场无人说话|没人说话)(?:[，。；]|$)/u.test(spokenRule))add('B_SOUND_CONFLICT','分镜中有人说话，声音设计不能声明全场无对白',soundS.line);
   if(lex.dialogue.length!==dialogue.length)add('DIALOGUE_REFERENCE_LOCATION','spoken dialogue belongs at its timed event, once');
   const head=global?.line??1, last=board?.line??1, pre=lines.slice(head-1,last-1).join('\n');
-  const asset=assetContract(text,pre,head,last,options,errors,{label:'B 前置绑定区',requireEmpty:false});
+  const asset=assetContract(text,pre,head,last,options,errors,{label:'摄影方法论格式前置绑定区',requireEmpty:false});
   modeCheck(pre,options,errors);
   if(/[{}]|〈[^〉\n]+〉/u.test(lex.structuralText))add('UNFILLED_SLOT','fill template slots before delivery');
   for(const f of auditStandaloneContext(text,{...options,scope:'final',formatProfile:B_VERSION}).findings)if(!errors.some(e=>e.code===f.code&&e.message.includes(f.excerpt)))add(f.code,f.excerpt,f.line);

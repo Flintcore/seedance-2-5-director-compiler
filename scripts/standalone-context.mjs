@@ -2,6 +2,14 @@
 // It cannot infer upload state, read image labels, prove geometry, or judge all prose.
 import {lexInlineText} from './inline-dialogue.mjs';
 
+// User-facing selector and its published machine ID; unknown versions fail closed.
+export const B_VERSION='canvas-b@1.2.0';
+const formatNames=new Set(['摄影方法论格式','canvas-b','画布B','画布 B']);
+export function isCanvasB(value){
+  if(typeof value!=='string')return false;
+  const [name,version,...rest]=value.trim().split('@');
+  return !rest.length && formatNames.has(name) && (version===undefined || version===B_VERSION.split('@')[1]);
+}
 const BLOCK=/^【(本段目标|参考绑定|空间|环境|时间线|声音|不可出错)】/gmu;
 const ASSET=/@(image|video|audio)[1-9]\d*/gu;
 const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -12,7 +20,7 @@ export function auditStandaloneContext(text,options={}){
   for(const q of lexInlineText(text,options).dialogue)
     for(let i=q.start;i<q.end;i++)if(mask[i]!=='\n'&&mask[i]!=='\r')mask[i]=' ';
   const narration=mask.join('');
-  const canvas=['canvas-b','canvas-b@1.2.0'].includes(options.formatProfile);
+  const canvas=isCanvasB(options.formatProfile);
   const headings=[...narration.matchAll(canvas?/^[ \t]*【([^】\n]+)】/gmu:BLOCK)].map(m=>({index:m.index,name:m[1]}));
   const findings=[];
   const add=(code,index,excerpt)=>findings.push({code,line:text.slice(0,index).split('\n').length,

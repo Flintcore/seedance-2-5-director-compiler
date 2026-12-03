@@ -13,7 +13,9 @@ test('direct fielded B only when selected; old prose is a failed reading, not ba
   const f=ok();assert.equal(f.formatProfile,'canvas-b@1.2.0');assert.equal(f.duration,8);assert.equal(f.shotCount,2);
   assert.equal(f.shots[1].utterances[0].speaker,'林岚');no(fixture,'SECTION_MISSING',{});
   for(const id of ['canvas-b@1.0.0','canvas-b@1.1.0','canvas-b@9'])no(fixture,'FORMAT_PROFILE_UNKNOWN',{formatProfile:id});
-  ok(fixture,{...opts,formatProfile:'canvas-b@1.2.0'});no(legacy,'B_FIELD_MISSING',{formatProfile:'canvas-b'});
+  for(const id of ['摄影方法论格式','摄影方法论格式@1.2.0','canvas-b@1.2.0','画布 B','画布B'])assert.deepEqual(ok(fixture,{...opts,formatProfile:id}),f);
+  for(const id of ['摄影方法论格式@0.9','摄影方法论格式@','高对比度电影光影'])no(fixture,'FORMAT_PROFILE_UNKNOWN',{formatProfile:id});
+  no(legacy,'B_FIELD_MISSING',{formatProfile:'canvas-b'});
   no(fixture+'\n【本段目标】\n另写一次。','MIXED_FORMAT');no(fixture+'\n【最终整合执行版】\n重来。','MIXED_FORMAT');
 });
 const groups=[['时长','画幅','风格','场景'],['摄影机','记录格式','输出','帧率','快门','镜头组','焦段逻辑','光圈','白平衡','滤镜','色彩流程','胶片倾向','调色方向'],['主光逻辑','补光逻辑','明暗与轮廓','光色与区域'],['景别','焦段','机位','构图','运镜','表演与动作']];

@@ -31,7 +31,7 @@ Only for the default format, compile into the second part, `【参考绑定】`,
 - When augmenting an existing prompt, preserve its canonical source-to-placeholder mappings and binding order, including gaps. Append each genuinely new source at the highest existing number of its media type plus 1 (or 1 if that type is absent). Reuse an already bound source and merge its new duties; do not renumber or replace the existing image, video, or audio references. Count unique sources, not the largest numeric suffix. This preserves established bindings, not malformed aliases or repeated occurrences.
 - Use lowercase English type names, no hyphen, underscore, space, Chinese alias, original filename, or path.
 - Keep paths, filenames, URLs, upload labels, and platform-native IDs only in the internal source ledger.
-- Emit each canonical placeholder exactly once in the entire formal prompt, in the active format’s front binding area: the default uses `【参考绑定】`; Canvas B binds in its own pre-timeline setup. Never create a default section for B.
+- Emit each canonical placeholder exactly once in the entire formal prompt, in the active format’s front binding area: the default uses `【参考绑定】`; “摄影方法论格式” binds in its own pre-timeline setup. Never create a default section for that external format.
 - 基础默认格式的最终七块以编写 SOP 和元模板为准；场景几何/开场站位归【空间】，背景活动/共享光向归【环境】，持续声与开关归【声音】，致命事项归【不可出错】；人物动态仍在【时间线】，不靠末尾约束修补矛盾。
 
 The placeholder is deliberately a convenient replacement token. It does not claim that the destination platform has already bound the asset.

@@ -30,9 +30,9 @@ test('external type attachments remain opt-in without replacing the resident wor
 
 // Maintenance coverage only: successful routing does not establish a rendered look.
 test('optional light design goes from a selected unit to L1, shared setting and action without auto-loading the pack',()=>{
- const route=read('modules/external-knowledge.md').split('**已选安吉布光。**')[1]?.split('\n\n')[0]??'';
+ const route=read('modules/external-knowledge.md').split('**已选高对比度电影光影。**')[1]?.split('\n\n')[0]??'';
  for(const id of ['method-02','method-03','method-07','method-09'])assert.ok(route.includes(id),id);
- assert.match(route,/未选安吉时，走内置基础/u);
+ assert.match(route,/未选高对比度电影光影时，走内置基础/u);
  const foundation=read('modules/runtime-foundation.md'), sop=read('modules/prompt-writing-sop.md'), review=read('modules/delivery-check.md');
  assert.match(foundation,/需要可控光色或反差时[\s\S]*设计近似值[\s\S]*CCT[\s\S]*WB[\s\S]*白物或肤色/u);
  assert.match(foundation,/饱和彩光定色相[\s\S]*同一姿态、同一曝光[\s\S]*相差约几档[\s\S]*动作或遮挡/u);

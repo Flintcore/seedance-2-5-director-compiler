@@ -2,7 +2,7 @@
 
 本路径保留给已有链接使用，不再存放九层或旧六部分模板。
 
-本页列的是**默认格式**。已选 B 时按[输出格式](../../modules/output-format.md)直接取 B，跳过下列默认写作读取。
+本页列的是**默认格式**。已选摄影方法论格式时按[输出格式](../../modules/output-format.md)直接取该格式，跳过下列默认写作读取。
 
 1. 默认格式设计/编译先读 [编写 SOP](../../modules/prompt-writing-sop.md)。
 2. 写最终提示词依本场已定设计使用 [七块元模板](../../modules/prompt-template.md)。
