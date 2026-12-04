@@ -16,6 +16,9 @@ test('runtime foundation is resident and original source remains a reachable con
   assert.match(sop,/不再强制通读独立元模板及①—⑥全册/u);
   for(const n of ['00-independent','01-overview','02-reference-space-timeline','03-camera-editing','04-variants','05-sound-dialogue-diagnosis','06-director-thinking'])assert.ok(sop.includes(n+'.md'));
   const base=read('modules/runtime-foundation.md');
+  assert.ok(entry.includes('modules/runtime-foundation.md#annotation-to-blocking'));
+  assert.ok(base.includes('id="annotation-to-blocking"'));
+  for(const rule of ['最少标记','颜色没有通用含义','实际上传标注图','仅设计时看过草图','无图','触发时刻'])assert.ok(base.includes(rule),rule);
   for(const detail of ['镜头组先回答四问','观看立场','接收','画左/画右','有效光源视角尺寸','白平衡','声桥','动作相位','完整微型示例'])assert.ok(base.includes(detail),detail);
 });
 
@@ -70,6 +73,10 @@ test('diagram reference requires an actually supplied layout authority rather th
   const text=fixture({'参考绑定':'@image1 = 佳佳面貌。','空间':'两人按图示站位。'});
   assert.ok(auditStandaloneContext(text,{suppliedAssetTokens:['@image1']}).findings.some(f=>f.code==='UNSUBMITTED_DIAGRAM'));
   assert.equal(auditStandaloneContext(text,{suppliedAssetTokens:['@image1'],layoutAssetTokens:['@image1']}).ok,true);
+  const marker=fixture({'参考绑定':'@image1 = 干净的庭院。','空间':'人物沿绿色箭头走到红框处。'});
+  assert.ok(auditStandaloneContext(marker,{suppliedAssetTokens:['@image1'],layoutAssetTokens:[]}).findings.some(f=>f.code==='UNSUBMITTED_DIAGRAM'));
+  const clean=fixture({'参考绑定':'@image1 = 庭院站位示意，按图示站位：红框圈住石灯左边的空地。','空间':'客人从木廊走到石灯左侧，停下。'});
+  assert.ok(auditStandaloneContext(clean).ok);
 });
 
 test('original speech, explicit current-shot references and design notes are not keyword-deleted',()=>{

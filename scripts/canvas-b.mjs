@@ -7,10 +7,10 @@ const BOARD=/^(?:(\d+(?:\.\d+)?)\s*秒)?分镜设计$/u;
 const NODE=/^\s*【(\d{1,2}:\d{2}(?:\.\d+)?)\s*[-–—~～至]\s*(\d{1,2}:\d{2}(?:\.\d+)?)\s*[｜|]\s*([^【】\n]+)】\s*(.*)$/u;
 const OTHER_FORMAT=/^(?:本段目标|参考绑定|时间线|不可出错|(?:可直接复制|最终整合|一段式|整合执行).*)$/u;
 const TIMING_LINE=/^\s*【\s*(?:\d+(?:[:：.]|\s*[s秒]\s*[-—–])|镜头\s*\d)/u;
-// Canonical, published canvas-b@2.0.0. These are field identities, not prescribed values.
+// Canonical, published canvas-b@2.1.0. These are field identities, not prescribed values.
 export {isCanvasB,B_VERSION} from './standalone-context.mjs';
 const rows = {
-  global:{时长:'时长|总时长',画幅:'画幅|宽高比',风格:'风格|成片质感|整体风格',场景:'场景|场景参考|场景锁定'},
+  global:{时长:'时长|总时长',画幅:'画幅|宽高比',风格:'风格|成片质感|整体风格',场景与持续状态:'场景与持续状态',人物站位与走位:'人物站位与走位'},
   camera:{摄影机:'摄影机|摄影机机身|机身',记录格式:'记录格式|录制格式',输出:'输出|成片输出|输出规格',帧率:'帧率',快门:'快门|快门角度',镜头组:'镜头组|镜头',焦段逻辑:'焦段逻辑|焦段配置|焦段分配|主要焦段',光圈:'光圈',白平衡:'白平衡',滤镜:'滤镜',色彩流程:'色彩流程|色彩管线',胶片倾向:'胶片倾向|胶片模拟倾向|胶片质感|色彩风格',调色方向:'调色方向|调色取向'},
   light:{主光逻辑:'主光逻辑|主光',补光逻辑:'补光逻辑|补光',明暗与轮廓:'明暗与轮廓|明暗塑形与轮廓',光色与区域:'光色与区域|光色分区'},
   event:{景别:'景别',焦段:'焦段',机位:'机位|摄影机机位',构图:'构图|画面构图',运镜:'运镜|镜头语言|摄影机运动',表演与动作:'表演与动作|动作与表演|画面动作|表演|动作设计',台词:'台词|对白'}
@@ -66,6 +66,10 @@ function fieldMap(body, type, add, line, description){
   for(const ln of body.split('\n')){
     if(/^\s*(?:【|@)/u.test(ln)){field=null;continue;}
     const h=rowHead(ln);
+    if(type==='global'&&h&&['场景','场景参考','场景锁定'].includes(h.key)){
+      add('B_GLOBAL_FIELD_RETIRED','2.1 全局用「场景与持续状态」及「人物站位与走位」分别落位；不另列旧场景行',line);
+      field=null;continue;
+    }
     if(h&&allKeys.has(h.key)){
       const key=aliases.get(h.key);
       if(!key){field=null;continue;}
@@ -74,6 +78,10 @@ function fieldMap(body, type, add, line, description){
     }
     if(h&&field&&!field.text && type!=='camera'){field=null;continue;}
     if(field&&ln.trim()) field.text+=(field.text?'\n':'')+ln.trim();
+  }
+  if(type==='global'){
+    const expected=Object.keys(rows.global).filter(k=>map.has(k));
+    if(expected.some((k,i)=>[...map.keys()][i]!==k))add('B_GLOBAL_FIELD_ORDER','全局五项依次为：'+Object.keys(rows.global).join('、'),line);
   }
   for(const k of Object.keys(rows[type])){
     if(type==='event'&&k==='台词'&&!map.has(k))continue;
@@ -142,7 +150,7 @@ export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}
   // restriction just for mentioning a focal length, a time or a character.
   const tail=sections.find(sec=>sectionName(sec)==='负向限制');
   const afterTail=tail?marked.slice(tail.line):[];
-  const restarts=afterTail.filter(ln=>/^\s*(?:时长|画幅|摄影机|镜头组|光圈|焦段逻辑|记录格式|调色方向|场景)\s*[：:]/u.test(ln));
+  const restarts=afterTail.filter(ln=>/^\s*(?:时长|画幅|摄影机|镜头组|光圈|焦段逻辑|记录格式|调色方向|场景与持续状态|人物站位与走位|场景)\s*[：:]/u.test(ln));
   if(restarts.length>1&&restarts.some(ln=>/^\s*(?:时长|画幅)\s*[：:]/u.test(ln)))
     add('B_EXTRA_COPY','限制后重新开始了全套拍摄参数',tail.line+1);
   if(tail)for(const [j,ln] of afterTail.entries()){

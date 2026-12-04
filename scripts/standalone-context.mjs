@@ -3,7 +3,7 @@
 import {lexInlineText} from './inline-dialogue.mjs';
 
 // User-facing selector and its published machine ID; unknown versions fail closed.
-export const B_VERSION='canvas-b@2.0.0';
+export const B_VERSION='canvas-b@2.1.0';
 const formatNames=new Set(['摄影方法论格式','canvas-b','画布B','画布 B']);
 export function isCanvasB(value){
   if(typeof value!=='string')return false;
@@ -38,9 +38,34 @@ export function auditStandaloneContext(text,options={}){
   const supplied=new Set(Array.isArray(options.suppliedAssetTokens)?options.suppliedAssetTokens:[]);
   if(options.suppliedAssetTokens!==undefined)
     for(const m of narration.matchAll(ASSET))if(!supplied.has(m[0]))add('ASSET_NOT_SUBMITTED',m.index,m[0]);
-  const layout=new Set((options.layoutAssetTokens??[]).filter(t=>tokens.has(t)&&supplied.has(t)));
-  if(!layout.size)
-    for(const m of narration.matchAll(/(?:按|按照|依|依照)(?:图示|示意图|草图)(?:位置|站位|布局)?/gu))add('UNSUBMITTED_DIAGRAM',m.index,m[0]);
+  const layout=new Set((Array.isArray(options.layoutAssetTokens)?options.layoutAssetTokens:[]).filter(t=>tokens.has(t)&&supplied.has(t)));
+  const hasManifest=Array.isArray(options.suppliedAssetTokens)||Array.isArray(options.layoutAssetTokens);
+  const bindingOffset=bindingStart<0?-1:headings[bindingStart].index;
+  // The standalone CLI may have no upload inventory. An explanation on its own
+  // bound image row is not an unresolved instruction to act on an absent diagram.
+  function boundImageAt(index){
+    if(index<bindingOffset||bindingOffset<0||index>=bindingOffset+bindingText.length)return null;
+    const from=narration.lastIndexOf('\n',index-1)+1;
+    return /^[ \t]*(?:[-*][ \t]+)?(@image[1-9]\d*)[ \t]*[=＝:：]/u.exec(narration.slice(from,index))?.[1]??null;
+  }
+  const directions=[
+    /(?:按|按照|依|依照)(?:图示|示意图|草图)(?:位置|站位|布局)?/gu,
+    /(?:根据|按(?:照)?|沿(?:着)?|顺着|循着|停在|站在|走到|走向|从)(?:示意图|草图|标注图|图中|图上)?(?:上|中)?(?:的)?(?:[红绿黄蓝紫橙白黑]色?)(?:箭头|框|圈)(?:(?:所指|指定|标注|标出|圈出|对应)(?:的)?(?:位置|方向|起点|终点|范围|区域|站位)?|(?:里|内|外|处|旁|中)|(?:往|向|走|站|移动|出发|起步|停|退|转|推进|摇|跟|入画)|(?=[。，；\n]))/gu,
+    /(?:示意图|标注图|草图)(?:中|上)?(?:的)?[红绿黄蓝紫橙白黑]色?(?:框|圈|箭头)(?:对应|标注|标出|圈出|所指|指定)?(?:的)?(?:位置|方向|起点|终点|站位|范围|区域)/gu,
+  ];
+  function describesPhysicalMarker(excerpt){
+    const m=/([红绿黄蓝紫橙白黑])色?(框|圈|箭头)/u.exec(excerpt);
+    if(!m||/(?:标注图|草图|示意图|图上|图中)/u.test(excerpt))return false;
+    const mark=m[1]+'色?'+m[2];
+    return new RegExp('(?:地砖|地板|地面|墙面|墙上|门板|招牌|导向牌|路牌|站牌)[^。，、；\\n]{0,8}(?:漆着|喷着|刷着|印着|印有|喷有|贴有|贴着|画着)'+
+      '(?:一[支个道圈枚幅只条面])?'+mark,'u').test(narration);
+  }
+  for(const pattern of directions)for(const m of narration.matchAll(pattern)){
+    const owner=boundImageAt(m.index);
+    if(owner ? (!hasManifest||layout.has(owner)) : (layout.size||describesPhysicalMarker(m[0])))continue;
+    if(!findings.some(f=>f.code==='UNSUBMITTED_DIAGRAM'&&f.line===text.slice(0,m.index).split('\n').length&&f.excerpt===m[0]))
+      add('UNSUBMITTED_DIAGRAM',m.index,m[0]);
+  }
   // Symbols come from the actual design baseline; generic identifiers are only hints.
   // Photographic T/F stops are not seat/grid IDs. Use nearby optical context,
   // never exempt a user-declared symbol or an unrelated seat marked T4.

@@ -10,15 +10,15 @@ const v=(s=fixture,o=opts)=>validatePrompt(s,o);
 function ok(s,o){let r=v(s,o);assert.ok(r.ok,JSON.stringify(r.errors));return r.facts;}
 function no(s,code,o){assert.ok(v(s,o).errors.some(e=>e.code===code),code+' '+JSON.stringify(v(s,o).errors));}
 test('direct fielded B only when selected; old prose is a failed reading, not backwards-compatible B',()=>{
-  const f=ok();assert.equal(f.formatProfile,'canvas-b@2.0.0');assert.equal(f.duration,8);assert.equal(f.shotCount,2);
+  const f=ok();assert.equal(f.formatProfile,'canvas-b@2.1.0');assert.equal(f.duration,8);assert.equal(f.shotCount,2);
   assert.equal(f.shots[1].utterances[0].speaker,'林岚');no(fixture,'SECTION_MISSING',{});
   for(const id of ['canvas-b@1.0.0','canvas-b@1.1.0','canvas-b@1.2.0','canvas-b@9'])no(fixture,'FORMAT_PROFILE_UNKNOWN',{formatProfile:id});
-  for(const id of ['摄影方法论格式','摄影方法论格式@2.0.0','canvas-b@2.0.0','画布 B','画布B'])assert.deepEqual(ok(fixture,{...opts,formatProfile:id}),f);
-  for(const id of ['摄影方法论格式@0.9','摄影方法论格式@','高对比度电影光影'])no(fixture,'FORMAT_PROFILE_UNKNOWN',{formatProfile:id});
+  for(const id of ['摄影方法论格式','摄影方法论格式@2.1.0','canvas-b@2.1.0','画布 B','画布B'])assert.deepEqual(ok(fixture,{...opts,formatProfile:id}),f);
+  for(const id of ['canvas-b@2.0.0','摄影方法论格式@2.0.0','摄影方法论格式@0.9','摄影方法论格式@','高对比度电影光影'])no(fixture,'FORMAT_PROFILE_UNKNOWN',{formatProfile:id});
   no(legacy,'B_FIELD_MISSING',{formatProfile:'canvas-b'});
   no(fixture+'\n【本段目标】\n另写一次。','MIXED_FORMAT');no(fixture+'\n【最终整合执行版】\n重来。','MIXED_FORMAT');
 });
-const groups=[['时长','画幅','风格','场景'],['摄影机','记录格式','输出','帧率','快门','镜头组','焦段逻辑','光圈','白平衡','滤镜','色彩流程','胶片倾向','调色方向'],['主光逻辑','补光逻辑','明暗与轮廓','光色与区域'],['景别','焦段','机位','构图','运镜','表演与动作']];
+const groups=[['时长','画幅','风格','场景与持续状态','人物站位与走位'],['摄影机','记录格式','输出','帧率','快门','镜头组','焦段逻辑','光圈','白平衡','滤镜','色彩流程','胶片倾向','调色方向'],['主光逻辑','补光逻辑','明暗与轮廓','光色与区域'],['景别','焦段','机位','构图','运镜','表演与动作']];
 test('each required identity in the actual source area must carry its own nontrivial choice',()=>{
   for(const keys of groups)for(const key of keys){
     const line=fixture.split('\n').find(x=>x.startsWith(key+'：'));assert.ok(line,key);
@@ -68,7 +68,7 @@ test('actual 1.1 tailor prompt cannot pass the eight-section contract just for i
  assert.equal(bad.ok,false);
  for(const row of ['对白','环境声','动作声'])assert.ok(bad.errors.some(e=>e.code==='B_SOUND_ROW'&&e.message.includes(row)));
  for(const heading of ['表演重点','群演设计','负向限制'])assert.ok(bad.errors.some(e=>e.code==='B_SECTION'&&e.message.includes('【'+heading+'】')));
- assert.ok(!bad.errors.some(e=>e.code==='B_FIELD_MISSING'));
+ assert.deepEqual(bad.errors.filter(e=>e.code==='B_FIELD_MISSING').map(e=>e.message.split('：').at(-1)),['场景与持续状态','人物站位与走位']);
 });
 test('sound lines name distinct audible facts; tails stay visible and cannot be empty or duplicates',()=>{
  for(const row of ['对白','环境声','动作声']){
@@ -112,4 +112,45 @@ test('camera choices can be specifically named or completely unbranded; private 
   ok(fixture.replace(cam,'Canon EOS R5，以亮窗与暗门的中间调过渡为取向。').replace(opt,'无扩散的球面镜头，雨丝保留细边。').replace(stock,'富士反转片色彩参照，保留木门的深红。'));
   no(fixture.replace('桌上的纸','R5座位上的纸'),'UNRESOLVED_SYMBOL');
   no(fixture.replace(cam,'Canon EOS R5 拍摄。'),'UNRESOLVED_SYMBOL',{...opts,internalSymbols:[{id:'R5'}]});
+});
+
+test('2.1 keeps two global facts inside the first section; old scene line, missing, duplicate or swapped rows fail',()=>{
+  const a=fixture.match(/^场景与持续状态：.*$/mu)[0],b=fixture.match(/^人物站位与走位：.*$/mu)[0];
+  const value=ok().sections.find(s=>s.name==='全局核心基础设定').fields;
+  assert.deepEqual(Object.keys(value),groups[0]);
+  no(fixture.replace(a,'场景：门口有雨。'),'B_FIELD_MISSING');
+  no(fixture.replace(b,'【人物站位与走位】\n她坐在窗前。'),'B_EXTRA_SECTION');
+  no(fixture.replace(a+'\n'+b,b+'\n'+a),'B_GLOBAL_FIELD_ORDER');
+  no(fixture.replace(a,'场景：窗边。\n'+a),'B_GLOBAL_FIELD_RETIRED');
+
+});
+test('binding-only overlay explanation, never a substitute for blocking; known non-layout inputs are not authority',()=>{
+  const binding='@image2 = 值班室的门窗与台面，不继承空场机位。';
+  const attached=fixture.replace(binding,'@image2 = 值班室标注图；按图示站位：绿框圈住窗下的桌边，红框圈住房门内侧，只取调度。');
+  ok(attached,{formatProfile:'摄影方法论格式'}); // normal standalone CLI, no inventory
+  ok(attached,{...opts,layoutAssetTokens:['@image2']});
+  const justClean={...opts,layoutAssetTokens:[]}, seat='人物站位与走位：';
+  for(const instruction of ['她沿绿色箭头走到红框处停下。','她按红框站，另一人从绿框出发。','她站在标注图上的绿框中。','按草图站位。','终点是草图中红色箭头所指的位置。']){
+    no(fixture.replace(seat,seat+instruction),'UNSUBMITTED_DIAGRAM',justClean);
+  }
+  ok(fixture.replace(seat,seat+'她从门口沿右边过道走到陈默身旁。'),justClean); // rough for the director only
+  ok(fixture.replace(seat,seat+'门旁的导向牌上印着绿色箭头，她沿绿色箭头走到门外。'),justClean);
+  ok(fixture.replace(seat,seat+'她摘下红框眼镜，把红围巾搭在椅背上，经过画着绿色指示箭头的出口标牌。'),justClean);
+  ok(fixture.replace(seat,seat+'靠窗的座位贴有“A1”标牌。'),justClean);
+  no(fixture.replace(seat,seat+'林岚坐在A1。'),'UNRESOLVED_SYMBOL',justClean);
+});
+
+test('unoccupied insert and seated solo require no contrived route, extra or annotation asset',()=>{
+  for (const empty of [true,false]){
+    const loc=empty?'无人入画。':'林岚独坐窗边，面向桌上的纸，未离座。';
+    const t=[
+      '【全局核心基础设定】','时长：4秒。一镜到底。','画幅：16:9。','风格：雨后清冷的日常光。','场景与持续状态：雨停的值班室，窗在桌左，玻璃上的雨痕未干。','人物站位与走位：'+loc,
+      '【摄影机参数】','摄影机：数字摄影机，窗玻璃保有细节。','记录格式：宽容度优先的数字记录。','输出：横向高清。','帧率：24fps。','快门：1/48秒。','镜头组：球面定焦。','焦段逻辑：用50mm留出桌子与窗的距离。','光圈：T4。','白平衡：5000K。','滤镜：无。','色彩流程：中性数字色彩。','胶片倾向：数字原生，保留纸纤维。','调色方向：暗部偏青灰。',
+      '【光线设计】','主光逻辑：窗外天光从桌左照过来。','补光逻辑：桌面只有纸的微弱漫反射。','明暗与轮廓：纸边在暗桌面上显出一线亮。','光色与区域：靠窗口偏冷。',
+      '【4秒分镜设计】','【0:00—0:04｜窗边近景｜4秒】','景别：'+(empty?'桌面近景。':'林岚胸上近景。'),'焦段：50mm。','机位：窗台右侧，与桌上纸张斜对。','构图：'+(empty?'左边是窗棂，中间纸角翘起，后面是暗墙。':'林岚在画右，画左下边露出纸角，后面是暗墙。'),'运镜：三脚架锁定，画面不动。','表演与动作：'+(empty?'风进窗，纸角翻起，慢慢落回木桌。':'风掀起纸角，她垂眼用食指按住。'),
+      '【声音设计】','对白：无对白。','环境声：树叶在窗外沙沙响。','动作声：纸张轻擦木桌。','无BGM、无旁白、无字幕。',
+      '【表演重点】',empty?'无人表演，窗缝里的风只掀起一张纸的边角。':'她盯着纸角停一拍再压下。','【群演设计】','无群演。','【负向限制】','纸只在桌面翻动，玻璃一直有雨痕。'
+    ].join('\n');
+    assert.equal(ok(t,{formatProfile:'摄影方法论格式',suppliedAssetTokens:[]}).sections.find(x=>x.name==='全局核心基础设定').fields.人物站位与走位,loc);
+  }
 });
