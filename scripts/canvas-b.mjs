@@ -1,4 +1,4 @@
-// 摄影方法论格式 1.x: inspect the final visible text directly, not a seven-block re-render.
+// 摄影方法论格式 2.x: inspect the final visible text directly, not a seven-block re-render.
 import {auditStandaloneContext,B_VERSION} from './standalone-context.mjs';
 import {lexInlineText} from './inline-dialogue.mjs';
 import {compareDialogue} from './dialogue-baseline.mjs';
@@ -7,7 +7,7 @@ const BOARD=/^(?:(\d+(?:\.\d+)?)\s*秒)?分镜设计$/u;
 const NODE=/^\s*【(\d{1,2}:\d{2}(?:\.\d+)?)\s*[-–—~～至]\s*(\d{1,2}:\d{2}(?:\.\d+)?)\s*[｜|]\s*([^【】\n]+)】\s*(.*)$/u;
 const OTHER_FORMAT=/^(?:本段目标|参考绑定|时间线|不可出错|(?:可直接复制|最终整合|一段式|整合执行).*)$/u;
 const TIMING_LINE=/^\s*【\s*(?:\d+(?:[:：.]|\s*[s秒]\s*[-—–])|镜头\s*\d)/u;
-// Canonical, published canvas-b@1.2.0. These are field identities, not prescribed values.
+// Canonical, published canvas-b@2.0.0. These are field identities, not prescribed values.
 export {isCanvasB,B_VERSION} from './standalone-context.mjs';
 const rows = {
   global:{时长:'时长|总时长',画幅:'画幅|宽高比',风格:'风格|成片质感|整体风格',场景:'场景|场景参考|场景锁定'},
@@ -15,7 +15,6 @@ const rows = {
   light:{主光逻辑:'主光逻辑|主光',补光逻辑:'补光逻辑|补光',明暗与轮廓:'明暗与轮廓|明暗塑形与轮廓',光色与区域:'光色与区域|光色分区'},
   event:{景别:'景别',焦段:'焦段',机位:'机位|摄影机机位',构图:'构图|画面构图',运镜:'运镜|镜头语言|摄影机运动',表演与动作:'表演与动作|动作与表演|画面动作|表演|动作设计',台词:'台词|对白'}
 };
-export const B_COMPACT_HEADING='【可直接复制的一段式成片提示词】';
 const SOUND_NAMES=['对白','环境声','动作声'], TAIL_NAMES=['表演重点','群演设计','负向限制'];
 const noMusic=s=>/(?:无|没有|不加|不用|不生成|禁止(?:生成)?)(?:任何)?\s*(?:BGM|配乐|背景音乐)/iu.test(s);
 const noSubs=s=>/(?:无|没有|不加|不用|不出|不生成|禁止(?:生成|出现)?)\s*字幕/u.test(s);
@@ -95,10 +94,14 @@ export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}
   const errors=[],add=(code,message,line)=>errors.push({code,message,...(line?{line}:{})});
   const lines=text.split('\n'), lex=speechScan(text,options), marked=lex.structuralText.split('\n');
   errors.push(...lex.errors);
-  // Markdown is for the human delivery page only. The copy body must stay separate
-  // even if a heading is styled and therefore is not parsed as a plain section.
-  if(/^[ \t]*(?:(?:#{1,6}|>)[ \t]+|\*{1,2})+【(?:可直接复制的一段式成片提示词|一段式[^】]*|最终整合[^】]*|本段目标)】/mu.test(lex.structuralText))
-    add('MIXED_FORMAT','详细执行稿夹入了用户交付标题或另一份稿；请分别复制');
+  // Structural cues outside speech. A scene caption and timed shot cards are
+  // not extra sections; new deliverable headings and fenced second copies are.
+  for(const [i,ln] of marked.entries()){
+    if(/^[ \t]*(?:(?:#{1,6}|>)[ \t]+|\*{1,2})+【(?:可直接复制|一段式|最终整合|整合执行|本段目标)/u.test(ln))
+      add('MIXED_FORMAT','每段只交一份八栏稿，至【负向限制】结束',i+1);
+    else if(/^\s*(?:(?:#{1,6}|>)[ \t]+|\*{1,2})+【/u.test(ln)||/^\s*(?:\x60{3}|~{3})/u.test(ln))
+      add('B_EXTRA_SECTION','正文内不另开栏目或第二个复制区',i+1);
+  }
   if(/(?:按|见|依照|参照|参考|来自)\s*(?:图片|图像|图|视频|音频)[一二三四五六七八九十]+(?=[的中里\s，,。；;]|站位|位置|布局|场景|人物|光源|$)|(?:^|[\s，,：:（(])(?:图片|图像|图|视频|音频)[一二三四五六七八九十]+\s*(?=[=＝：:]|中的|所示|作为|提供|用于)/mu.test(lex.structuralText))
     add('ASSET_TOKEN_FORMAT','素材引用使用实际 @imageN、@videoN 或 @audioN；不使用中文图号');
   const sections=[],shots=[]; let current=null;
@@ -125,10 +128,32 @@ export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}
   const global=gl[0],board=boards[0];
   if(gl.length!==1)add('B_GLOBAL','expected exactly one 【全局核心基础设定】');
   const beforeGlobal=text.split('\n').slice(0,(global?.line??1)-1).filter(s=>s.trim());
-  if(beforeGlobal.length>1||(beforeGlobal.length===1&&!/^【[^】]+】$/u.test(beforeGlobal[0].trim())))add('PROMPT_PREFIX','optional one-line scene title then global setup');
+  if(beforeGlobal.length>1||(beforeGlobal.length===1&&!/^(?:【[^】]+】|《[^》]+》(?:[^。！？!?\n]{0,55})?|#{1,6}[ \t]+[^\n]+)$/u.test(beforeGlobal[0].trim())))add('PROMPT_PREFIX','optional one-line scene title then global setup');
   if(boards.length!==1||!global||!board||board.line<=global.line)add('B_BOARD','expected one 【N秒分镜设计】 following the global setup');
   if(!shots.length)add('SHOT_MISSING','摄影方法论格式缺少带时间的分镜');
   const spec=[['全局核心基础设定',gl,'global'],['摄影机参数',sections.filter(s=>sectionName(s)==='摄影机参数'),'camera'],['光线设计',sections.filter(s=>sectionName(s)==='光线设计'),'light'],['分镜设计',boards,null],['声音设计',sections.filter(s=>sectionName(s)==='声音设计'),null],...TAIL_NAMES.map(n=>[n,sections.filter(s=>sectionName(s)===n),null])];
+  const known=new Set(spec.flatMap(([,found])=>found));
+  for(const sec of sections)if(!known.has(sec)&&!(beforeGlobal.length===1&&sec.line<global?.line&&!sec.body))
+    add('B_EXTRA_SECTION','只交八栏；专项内容归入相应栏：'+sec.name,sec.line);
+  if(global)for(let i=global.line;i<marked.length;i++)
+    if(/^\s*#{1,6}[ \t]+[^\s]/u.test(marked[i]))add('B_EXTRA_SECTION','八栏正文中不另起标题',i+1);
+  // A paragraph which restarts the full shooting brief after the final field is
+  // still a second deliverable, even without a heading. Do not flag an ordinary
+  // restriction just for mentioning a focal length, a time or a character.
+  const tail=sections.find(sec=>sectionName(sec)==='负向限制');
+  const afterTail=tail?marked.slice(tail.line):[];
+  const restarts=afterTail.filter(ln=>/^\s*(?:时长|画幅|摄影机|镜头组|光圈|焦段逻辑|记录格式|调色方向|场景)\s*[：:]/u.test(ln));
+  if(restarts.length>1&&restarts.some(ln=>/^\s*(?:时长|画幅)\s*[：:]/u.test(ln)))
+    add('B_EXTRA_COPY','限制后重新开始了全套拍摄参数',tail.line+1);
+  if(tail)for(const [j,ln] of afterTail.entries()){
+    if(/^\s*(?:一段式(?:成片)?(?:提示词|正文)?|可(?:直接|单独)?复制(?:的)?(?:成片)?提示词|最终整合(?:执行)?(?:版)?)[：:（(\s]/u.test(ln)||
+       /^\s*[@＠](?:image|video|audio)\d+\s*[=＝]/iu.test(ln)||
+       (/(?:\d+(?:\.\d+)?\s*秒|时长[：:]|总时长)/u.test(ln)&&
+        /(?:共\d+(?:个镜头|镜)|一镜到底|全程不剪切|\d+\s*[:：]\s*\d+\s*(?:横屏|竖屏|画幅)?|第[一1]镜)/u.test(ln)&&
+        /(?:@(?:image|video|audio)\d+|无BGM|无配乐|无字幕|摄影机|mm)/iu.test(ln)&&
+        !/^\s*(?:[-*]\s*|\d+[.、]\s*)?(?:禁止|不要|避免|全段仅|保持|不出现|不切)/u.test(ln)))
+      add('B_EXTRA_COPY','【负向限制】后不再给另一份无标题成片稿',tail.line+j+1);
+  }
   let prev=0;
   for(const [name,found,group] of spec){
     if(found.length!==1){add('B_SECTION','必须且仅有一个【'+name+'】');continue;}
@@ -181,32 +206,4 @@ export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}
   for(const f of auditStandaloneContext(text,{...options,scope:'final',formatProfile:B_VERSION}).findings)if(!errors.some(e=>e.code===f.code&&e.message.includes(f.excerpt)))add(f.code,f.excerpt,f.line);
   for(const s of sections)delete s.until;
   return {ok:!errors.length,errors,facts:{formatProfile:B_VERSION,duration,headings:sections.map(s=>s.name),sections,shots,shotCount:count,continuous,mode:options.generationMode??null,dialogue,dialogueCheck,...asset}};
-}
-
-// A presentation may include an independently copyable condensed version. It is never
-// accepted as a replacement for the full authoring contract by the detail checker.
-export function checkCompact(detailResult,body,options={},deps={}){
-  const f=detailResult.facts,errors=[],add=(code,message)=>errors.push({code,message});
-  const expected=(f.dialogue??[]).map(({speaker,text})=>({speaker,text})), names=[...new Set(expected.map(d=>d.speaker).filter(Boolean))];
-  const compact=String(body??'').trim();
-  if(!compact||/[\r\n]|\x60{3}|~{3}/u.test(compact))add('B_COMPACT_FORM','应是可直接复制的单段正文，不含板块标题或围栏');
-  const read=speechScan(compact,{...options,expectedDialogue:expected,speakerNames:names});errors.push(...read.errors);
-  const visible=read.structuralText;
-  if(/【[^】]+】|〈[^〉]+〉/u.test(visible))add('B_COMPACT_FORM','只送一段式正文，不附标题、占位符或另一份提示词');
-  const dialogue=compareDialogue(read.dialogue,expected);errors.push(...dialogue.errors);
-  const pre=deps.assetContract(visible,visible,1,Infinity,{...options,suppliedAssetTokens:f.assetTokens},errors,{label:'一段式',requireEmpty:false});
-  deps.modeCheck(visible,options,errors);
-  if(/(?:参考图|图片|图像|按图|参照图|素材图)[一二三四五六七八九十]+/u.test(visible))add('ASSET_TOKEN_FORMAT','素材需用真实小写编号');
-  switches(visible,options,add);
-  const totals=[...visible.matchAll(/(?:^|[，,；;：:。\s])(?:总时长|时长|全段|全片|全长|总共|共|用时)?[：:\s]*(\d+(?:\.\d+)?)\s*秒(?=[，,；;。\s｜、]|一镜到底|单一连续镜头|全程|共|$)/gu)].map(m=>Number(m[1]));
-  if(!totals.length||totals[0]!==f.duration)add('B_COMPACT_DURATION','单段须声明详稿的总秒数，早于镜内局部时长');
-  const full=/(?:一镜到底|全程不剪切|单一连续镜头|同一个连续镜头)/u.test(visible);
-  const edited=/(?:硬切|(?:画面|镜头)切(?:到|至)|匹配剪辑)/u.test(visible.replace(/(?:不(?:做|作|要)?|无|禁止)(?:硬切(?:到|至)?|切镜|匹配剪辑)/gu,''));
-  const counts=[...visible.matchAll(/(?:^|[，,、；;。:\s])(?:共|全段|分成|分为)?\s*(\d+)\s*(?:个镜头|镜)(?=[，,。；;、\s]|$)/gu)].map(m=>Number(m[1]));
-  if(f.continuous&&(edited||!full)||(!f.continuous&&f.shotCount>1&&(full||!counts.length))||counts.some(n=>n!==f.shotCount))add('B_COMPACT_EDIT','单段须保留详稿的一镜到底或实际镜数，不另切或合镜');
-  // Approved literal anchors can be checked mechanically. Acting and the meaning of
-  // camera choices must still be read in both texts; counts are not semantic equivalence.
-  if(options.compactAnchors!==undefined&&!Array.isArray(options.compactAnchors))add('B_COMPACT_ANCHOR','compactAnchors 应为须在两份保留的准确画面词串列表');
-  else for(const t of options.compactAnchors??[])if(typeof t!=='string'||!t.trim()||!visible.includes(t)||!deps.detail.includes(t))add('B_COMPACT_ANCHOR','两份未都保留指定词串：'+t);
-  return {ok:!errors.length,errors,facts:{assets:pre.assetTokens,dialogue:read.dialogue.map(({speaker,text})=>({speaker,text})),dialogueCheck:dialogue,scope:'mechanical source/voice/duration/edit/switch checks; compare acting, image, geography, light and sound by reading both texts'}};
 }

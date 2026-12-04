@@ -3,7 +3,7 @@ name: seedance-2-5-director-compiler
 description: "Design film-quality shots from scripts, storyboards, director notes, and references, then compile the approved design into a native Seedance 2.5 storyboard prompt. Use for Seedance 2.5 shot design, director collaboration, prompt compilation, continuity repair, dialogue binding, action scenes, prompt optimization, Blender previs reference integration, and result diagnosis."
 metadata:
   label: "Seedance 2.5 Director Compiler"
-  version: "0.9.3"
+  version: "0.10.0"
 ---
 
 # Seedance 2.5 Director Compiler
@@ -12,7 +12,7 @@ metadata:
 
 ## 先走这个入口
 
-**本段用哪种格式？先选再读。** 没有指定外接格式 → 沿原默认手册；制作时提供《摄影方法论格式.md》或明确选用“摄影方法论格式” → 按[输出格式分支](modules/output-format.md)直接读该格式。不要打开默认写作 SOP、元模板或默认编译说明，不做七栏中间稿。该格式的摄影、光线、逐镜执行字段固定，只有字段里的选择随戏变化。“高对比度电影光影”等方法包只参与设计，不触发换格式。以下通往写作 SOP 的链接仅在默认格式开启；两种格式同样遵守下列制作约束。
+**本段用哪种格式？先选再读。** 没有指定外接格式 → 沿原默认手册；制作时提供《摄影方法论格式.md》或明确选用“摄影方法论格式” → 按[输出格式分支](modules/output-format.md)直接读该格式。不要打开默认写作 SOP、元模板或默认编译说明，不做七栏中间稿。该格式只交八栏，至【负向限制】结束，不再附第二稿。固定的是字段；机身、镜头、胶片与各镜取值按戏选，无品牌成像和数字原生都成立。“高对比度电影光影”等方法包只参与设计，不触发换格式。以下通往写作 SOP 的链接仅在默认格式开启；两种格式同样遵守下列制作约束。
 
 1. 实际读 [运行编排](modules/orchestration.md)，按**仍需作出的决定**选路，不按“优化/编译”字样或已有镜号判断。有故事和技术参数但观看、调度、表演尚未定，仍是设计。
 2. 新设计实际读 [内置导演地基](modules/runtime-foundation.md)；默认格式正式写作读 [内置写作 SOP](modules/prompt-writing-sop.md)，已选外接格式时只读所选写法。同上下文同版本已取得的正文直接复用；原文全册保真保存，当前任务按完整单元选读，不再每次全册吸收。模板和索引不抵当前必要正文。

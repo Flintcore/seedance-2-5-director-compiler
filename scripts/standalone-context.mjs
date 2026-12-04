@@ -3,7 +3,7 @@
 import {lexInlineText} from './inline-dialogue.mjs';
 
 // User-facing selector and its published machine ID; unknown versions fail closed.
-export const B_VERSION='canvas-b@1.2.0';
+export const B_VERSION='canvas-b@2.0.0';
 const formatNames=new Set(['摄影方法论格式','canvas-b','画布B','画布 B']);
 export function isCanvasB(value){
   if(typeof value!=='string')return false;
@@ -48,6 +48,11 @@ export function auditStandaloneContext(text,options={}){
     const left=narration.slice(Math.max(0,m.index-55),m.index).split(/[。；;\n]/u).at(-1);
     const right=narration.slice(m.index+m[0].length,m.index+m[0].length+16);
     if(/^\s*(?:号?(?:座位|座椅|座|席位|排|柜|门牌))/u.test(right)||/(?:座位|座椅|编号|座号|席位)\s*[:：]?\s*$/u.test(left))return false;
+    // A named model in an actual camera/lens/stock row is photographic context,
+    // not a reason to enumerate favourite brands. Semantic seat checks above
+    // and explicitly declared internal IDs still win.
+    const prefix=narration.slice(narration.lastIndexOf('\n',m.index-1)+1,m.index);
+    if(canvas && /^[A-Z]\d+$/u.test(m[0])&&/^\s*(?:[-*]\s*)?(?:\*\*)?(?:摄影机(?:机身)?|机身|镜头(?:组)?|胶片倾向|胶片模拟倾向|胶片质感)(?:\*\*)?\s*[：:]/u.test(prefix))return true;
     if(/^[TF]\d+$/u.test(m[0]))return /(?:光圈|通光值|曝光|\d\s*mm|镜头参数)[^。；;\n]{0,20}$/iu.test(left)||/^\s*(?:光圈|档光圈)/u.test(right);
     if(/^S\d+$/u.test(m[0]))return /(?:Cooke|库克)\s*$/iu.test(left)&&/^\/i\b/iu.test(right);
     if(/^V\d+$/u.test(m[0]))return /(?:Kodak|柯达|Vision)\s*$/iu.test(left)&&/^\s*\d+(?:D|T)\b/iu.test(right);
