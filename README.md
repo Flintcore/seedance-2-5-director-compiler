@@ -1,4 +1,4 @@
-# Seedance 2.5 Director Compiler · 0.11.0
+# Seedance 2.5 Director Compiler · 0.12.0
 
 轻量导演设计与提示词编译。已确认内容保真转写；开放的新设计按需实读电影与大师知识。不是六环编排器，不增加确认轮次或生成后自检。
 
@@ -31,6 +31,6 @@
 
 ## 维护与发布
 
-维护检查摄影方法论格式成稿：`node scripts/validate-prompt.mjs <本段文件> --format 摄影方法论格式`（旧命令 `--format canvas-b` 仍有效）；默认稿沿用原命令。开发用 `node --test tests/*.test.mjs`、`node scripts/validate-skill.mjs --json`、`node scripts/audit-knowledge-routes.mjs --json`、`git diff --check`；它们不是每次提示词生成的额外关卡。文本/链接/哈希验证不等于实际模型成片通过。两仓各自独立分发，不互设软链接。
+维护检查摄影方法论格式成稿：`node scripts/validate-prompt.mjs <本段文件> --format 摄影方法论格式`（旧命令 `--format canvas-b` 仍有效）；默认稿沿用原命令。开发用 `node --test tests/*.test.mjs`、`node scripts/validate-skill.mjs --json`、`node scripts/audit-knowledge-routes.mjs --json`、`git diff --check`；它们不是每次提示词生成的额外关卡。未提供逐字原稿时，工具只能根据措辞猜测自然段里的发声人，可能漏句；结构通过不等于对白核准。用 `validatePrompt` 的 `expectedDialogue` 传入原稿和角色，跨切核归属再给 `fragments`。文本/链接/哈希验证不等于实际模型成片通过。两仓各自独立分发，不互设软链接。
 
 历史版本见 [CHANGELOG.md](CHANGELOG.md)。本轮知识源正文未改，不伪称全量重同步。按用户长期要求，本地验证后由维护主线程提交推送 GitHub。

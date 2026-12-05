@@ -3,6 +3,14 @@ import test from 'node:test';
 import { lexInlineText } from '../scripts/inline-dialogue.mjs';
 const facts = result => result.dialogue.map(({ speaker, spoken_text }) => ({ speaker, text: spoken_text }));
 
+test('a listener can become the speaker after a natural action cue; use source names for a bare colon', () => {
+  const start = '琳琳顺着佳佳的指尖看，跟着提气，却转脸对佳佳低声说：“明晚换我。”';
+  const reply = '佳佳起音有些虚，问到场次时咬字很清楚：“从哪场开始？”';
+  const expectedDialogue = [{speaker:'琳琳', text:'明晚换我。'}, {speaker:'佳佳', text:'从哪场开始？'}];
+  assert.deepEqual(facts(lexInlineText(start)), expectedDialogue.slice(0,1));
+  assert.deepEqual(facts(lexInlineText(start+reply, {expectedDialogue})), expectedDialogue);
+});
+
 test('inline lexer handles natural speech cues and source names without forcing one speech verb', () => {
   const cases = [
     ['林岚抬眼看向站在桌对面的陈默，语气清楚但没有拔高地问：“你不是说他昨晚没有回来吗？”', '林岚'],

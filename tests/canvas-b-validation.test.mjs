@@ -19,6 +19,27 @@ test('direct fielded B only when selected; old prose is a failed reading, not ba
   no(fixture+'\n【本段目标】\n另写一次。','MIXED_FORMAT');no(fixture+'\n【最终整合执行版】\n重来。','MIXED_FORMAT');
 });
 const groups=[['时长','画幅','风格','场景与持续状态','人物站位与走位'],['摄影机','记录格式','输出','帧率','快门','镜头组','焦段逻辑','光圈','白平衡','滤镜','色彩流程','胶片倾向','调色方向'],['主光逻辑','补光逻辑','明暗与轮廓','光色与区域'],['景别','焦段','机位','构图','运镜','表演与动作']];
+test('labelled turns identify each speaker locally, even without a dialogue baseline',()=>{
+  const plain={formatProfile:'canvas-b'}, base=[
+    {speaker:'阿川',text:'这件也收走吗？',shot_id:'S2'},
+    {speaker:'阿宁',text:'别碰！',shot_id:'S2'}
+  ];
+  const use=row=>fixture.replace(/^台词：.*$/mu,'台词：'+row);
+  for(const [a,b] of [['阿川，画外','阿宁，画内'],['阿川（画外右侧门口）','阿宁（画内，背对镜头）']]){
+    const input=use(a+'：“这件也收走吗？”'+b+'：“别碰！”');
+    for(const o of [plain,{...plain,expectedDialogue:base}]){
+      const shot=ok(input,o).shots[1];
+      assert.deepEqual(shot.utterances.map(({speaker,text,shot_id})=>({speaker,text,shot_id})),base);
+      for(const q of shot.utterances)assert.equal(shot.body.slice(q.start,q.end),'“'+q.text+'”');
+    }
+  }
+  const turn='琳琳，画内：“你先走。”';
+  assert.deepEqual(ok(use(turn+'顾念，画外：“我等你。”'),plain).shots[1].utterances.map(q=>q.speaker),['琳琳','顾念']);
+  const sign=use(turn).replace('陈默听完才','纸角写着：“勿动。”陈默听完才');
+  assert.deepEqual(ok(sign,plain).shots[1].utterances.map(q=>q.speaker),['琳琳']);
+  for(const missing of ['', '画内：', '画外：', '画外说：', '画外右侧门口：', '，画外：', '（画外右侧门口）：'])
+    no(use(turn+missing+'“别碰！”'),'B_DIALOGUE_CUE',plain);
+});
 test('each required identity in the actual source area must carry its own nontrivial choice',()=>{
   for(const keys of groups)for(const key of keys){
     const line=fixture.split('\n').find(x=>x.startsWith(key+'：'));assert.ok(line,key);

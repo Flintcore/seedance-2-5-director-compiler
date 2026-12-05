@@ -90,12 +90,40 @@ function fieldMap(body, type, add, line, description){
   }
   return Object.fromEntries([...map].map(([k,v])=>[k,v.text]));
 }
-// Remove just the recognized speech label, not the actual speaker or quoted text. Replace
-// characters by spaces so lexical offsets remain meaningful.
+// An inferred name is local to one quoted turn in a labelled row. Don't teach
+// the prose lexer that the same name followed by a colon elsewhere is speech.
+const rowCue=/^([\p{Script=Han}A-Za-z][\p{Script=Han}A-Za-z0-9 ·]{0,11}?)\s*(?:[，,]\s*画[内外](?:音)?|[（(][^（）()\n]+[）)])?\s*[：:]$/u;
+const anonymousCue=/^(?:[，,]?\s*画[内外](?:音)?|[（(]画[内外][^（）()\n]*[）)])?\s*[：:]?$/u;
 function speechScan(input,options){
-  const s=input.replace(/^([ \t]*(?:[-*][ \t]+)?(?:\*\*)?(?:台词|对白)(?:[（(][^\n）)]{1,6}[）)])?(?:\*\*)?[ \t]*[：:][ \t]*)/gmu,m=>' '.repeat(m.length));
-  const named=[...input.matchAll(/^[ \t]*(?:台词|对白)(?:[（(][^\n）)]{1,6}[）)])?[：:][ \t]*([\p{Script=Han}A-Za-z][\p{Script=Han}A-Za-z ·]{0,11}?)(?:[（(][^\n）)]{1,10}[）)])?\s*[：:]\s*[“"]/gmu)].map(m=>m[1].trim()).filter(n=>!/(?:说|问|答|喊|念|叫|道|应|读|低语|嘀咕|提醒|轻声|低声|回应)$/u.test(n)&&n.length<=7);
-  return lexInlineText(s,{...options,speakerNames:[...(options.speakerNames??[]),...named]});
+  const speechRows=new Set();
+  const s=input.replace(/^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?(?:台词|对白)(?:[（(][^\n）)]{1,6}[）)])?(?:\*\*)?[ \t]*[：:][ \t]*/gmu,(label,index)=>{
+    speechRows.add(index);
+    return ' '.repeat(label.length); // retain UTF-16 offsets
+  });
+  const lex=lexInlineText(s,options);
+  let previousEnd=0;
+  for(const q of lex.quotes){
+    const row=s.lastIndexOf('\n',q.start-1)+1, start=Math.max(row,previousEnd);
+    previousEnd=q.end;
+    if(!speechRows.has(row))continue;
+    const cue=s.slice(start,q.start).trim().replace(/^[；;。]\s*/u,'');
+    const name=rowCue.exec(cue)?.[1].trim();
+    const anonymous=anonymousCue.test(cue)||/^画[内外](?:音)?$/u.test(q.speaker??'')
+      ||/^画[内外](?:音|[左右前后东西南北]侧?.*)?$/u.test(name??'');
+    if(!anonymous){
+      // Don't replace a natural speech cue or infer names from inscriptions.
+      if(!name||/(?:写着|写下|标着|印着|刻着)/u.test(name))continue;
+      const tagged=/[，,（(]/u.test(cue);
+      if(!tagged&&(q.speaker||name.length>7))continue;
+      // An explicit position tag separates the name from any speaking cue.
+      // 顾念，画内 is a name, not a speech verb ending in 念.
+      if(!tagged&&/(?:说|问|答|喊|念|叫|道|应|读|低语|嘀咕|提醒|轻声|低声|回应)$/u.test(name))continue;
+    }
+    if(!q.speakerResolution&&!q.text.trim())lex.errors.push({code:'DIALOGUE_EMPTY',message:'spoken utterance is empty',index:q.start});
+    Object.assign(q,{cue,speaker:anonymous?null:name,speakerResolution:anonymous?'unresolved':'labelled-turn'});
+  }
+  lex.dialogue=lex.quotes.filter(q=>q.speakerResolution);
+  return lex;
 }
 
 export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}){

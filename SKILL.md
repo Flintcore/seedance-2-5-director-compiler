@@ -1,9 +1,9 @@
 ---
 name: seedance-2-5-director-compiler
-description: "Design film-quality shots from scripts, storyboards, director notes, and references, then compile the approved design into a native Seedance 2.5 storyboard prompt. Use for Seedance 2.5 shot design, director collaboration, prompt compilation, continuity repair, dialogue binding, action scenes, prompt optimization, Blender previs reference integration, and result diagnosis."
+description: "Design film-quality shots from scripts, storyboards, director notes, and references, then compile the approved design into a native Seedance 2.5 storyboard prompt. Use for Seedance 2.5 shot design, actor direction and ensemble reactions, director collaboration, prompt compilation, continuity repair, dialogue binding, action scenes, prompt optimization, Blender previs reference integration, and result diagnosis."
 metadata:
   label: "Seedance 2.5 Director Compiler"
-  version: "0.11.0"
+  version: "0.12.0"
 ---
 
 # Seedance 2.5 Director Compiler
@@ -25,10 +25,10 @@ metadata:
 
 ## 不变的边界
 
-- 最新用户锁、确认 L1、原故事与逐字对白优先。编译只澄清表达，不改镜头、事件、声源或未授权的表演；新发现实质矛盾按 [设计判断](modules/design-judgment.md) 定点说明，需改用户锁时等选择。末次编译只核对当前实际交付稿（默认用[基础检查](modules/delivery-check.md)，摄影方法论格式用其自身的简短检查），不重新查库或另加角色。
+- 最新用户锁、确认 L1、原故事与逐字对白优先。编译只澄清表达，不改镜头、事件、声源或未授权的表演；新发现实质矛盾按 [设计判断](modules/design-judgment.md) 定点说明，需改用户锁时等选择。末次编译按[基础检查](modules/delivery-check.md)只核当前实际交付稿：两版共核表演，摄影方法论格式核到八栏分支即止，跳过默认明细。不重新查库或另加角色。
 - 单次生成 **4–30秒**，最多 **50个**素材；镜多、文字长、动作复杂不自动拆生成段。长片可先看全片戏核、节拍与粗分段，但连续制作默认每轮只详细设计、锁定或编译**当前一个生成段**。前段设计末态只是预期；后段等选用成片的实际切出状态可知再开工。分支沿[生成段边界闸门](modules/orchestration.md#生成段边界闸门)。
 - 默认输出按原七块；摄影方法论格式交付摄影方案优先的时间分镜。两者每镜都写实际可见的拍法：必要摄影定位与画面左右/前中后景起幅，再写姓名明确的行动、对白、接收及随事运镜。世界位置和屏幕投影分开；构图可以随行动变化，切镜不搬人物。逐镜落实焦距与当前受光，共有光源的世界位置/颜色/强弱不飘；变焦或换镜头不误写成全段统一焦距。
-- 对白在发生处使用中文双引号逐字保留。跨镜每镜写当镜真实听到的连续原词与原声源；单句未说完就切反应可以成立。角色叙述沿稳定姓名，重新起句或换主体仍点名；对白内的代词不改。
+- 对白在发生处使用中文双引号逐字保留。默认嵌入开口处；摄影方法论格式单列当镜台词行。跨镜每镜写当镜真实听到的连续原词与原声源；单句未说完就切反应可以成立。角色叙述沿稳定姓名，重新起句或换主体仍点名；对白内的代词不改。
 - [标注图转调度](modules/runtime-foundation.md#annotation-to-blocking)是两种格式共有的内置能力：只有站位、路线、视线或截帧指人有歧义时才借标注，区分实传与仅设计用的图；把设计结果写成门、台阶、桌边等地标与人物动作。没有标注图也照常设计。
 - 每份当前实传素材只在所选格式的前置绑定处出现一次，人物图、场景图一律写成 `@image1`、`@image2`，视频用 `@video1`，音频用 `@audio1`；不用画布资产名、图片1、文件名或卡片样式代替；正文用语义名称。既有编号保持，新素材顺延；路径、文件名留内部。无素材时默认仍如实写无外部参考素材；摄影方法论格式不造空绑定或旧标题。
 - 标题时码是预算，镜内由事件/原词/气口驱动，不写逐秒动作控制或首末半秒稳定区。全能参考不等于硬首帧，首尾帧按实际模式；能力疑问查 [能力证据](references/model/capability-registry.yaml)，不新增未经确认的参数保证。
@@ -38,7 +38,7 @@ metadata:
 
 | 本轮要解决什么 | 入口 |
 |---|---|
-| 表演薄、目光/听说/心理转折需要细化；AU/FACS | [微表演](modules/micro-performance.md) → 对应完整章节；普通动作不自动加载全套表演库 |
+| 情绪不够或过满、比较演法、群像齐反应 | [演法与反应](modules/micro-performance.md#acting-choices)；局部目光/听说/转折或 AU/FACS 按 [微表演](modules/micro-performance.md) 取相应章节，普通动作不加载全套表演库 |
 | 追逐、碰撞、持续搏斗、港式连续特技、玄幻动作 | [动作设计](modules/action-design.md)，区分 NARRATIVE / ACTION_LITE / ACTION_FULL；先形成交锋链和力量后果再定覆盖，动作反应可重叠，不套慢文戏停顿 |
 | 身高、承托、路径、构图矛盾或视觉负面补丁 | [正向场面](references/model/positive-spatial-constraints.md)：先让共同参照、接触、路线与透视成立 |
 | 规则适用有冲突 | [电影规则边界](modules/film-rule-scope.md)：保真实物理/连续性，惯例按条件，不恢复技巧配额 |
