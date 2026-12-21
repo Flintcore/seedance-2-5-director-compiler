@@ -20,8 +20,21 @@ test('entry, resident design and problem lookup reach one local acting unit', ()
   }
 });
 
-// These inputs test carriage of one utterance across a reaction cut, not acting quality.
-test('both layouts keep the original speaker across a reaction cut; a recap cannot repeat speech', () => {
+test('ordinary design reaches disclosure planning before optional coverage and both formats share the last check', () => {
+  const resident = new URL('modules/runtime-foundation.md', root);
+  for (const from of ['SKILL.md', 'modules/orchestration.md', 'modules/shot-design.md', 'modules/knowledge-routing.md']) {
+    assert.ok(links(new URL(from, root)).includes(resident.href + '#information-reveal'), from);
+  }
+  const foundation = read(resident);
+  const start = foundation.indexOf('<a id="information-reveal"></a>');
+  assert.ok(start > 0 && start < foundation.indexOf('## 2.'));
+  const review = read(new URL('modules/delivery-check.md', root));
+  const check = review.indexOf('两种格式共用的揭示核对');
+  assert.ok(check > 0 && check < review.indexOf('<a id="format-dispatch"></a>'));
+});
+
+// Validate speech placement, not the artistic merit of the shot choice.
+test('both layouts keep the original speaker over a listener or a detail, without dropping or repeating words', () => {
   const first = '你先走，', last = '别等我了。';
   const opening = '林岚说：“' + first + '”';
   const close = '林岚的画外音继续说：“' + last + '”';
@@ -53,11 +66,21 @@ test('both layouts keep the original speaker across a reaction cut; a recap cann
     ['default', basic, '【声音】'], ['canvas-b', fielded, '【表演重点】']
   ]) {
     const check = s => validatePrompt(s, {formatProfile, expectedDialogue});
-    const accepted = check(body);
-    assert.equal(accepted.ok, true, JSON.stringify(accepted.errors));
-    assert.deepEqual(accepted.facts.dialogue.map(({speaker, text}) => [speaker, text]),
-      [['林岚', first], ['林岚', last]]);
-    assert.equal(check(body.replace(recap, recap + '\n' + close + '\n')).ok, false);
-    assert.equal(check(body.replace(close, close.replace('林岚', '陈默'))).ok, false);
+    // The second shot can show what changes in the room without a face or a listening reaction.
+    const detail = body
+      .replace('陈默在画右门内。', '画右门内只见一把湿伞。')
+      .replace('陈默在画右，左侧窗光照到伞柄。', '画右只见湿伞，左侧窗光照到伞柄。')
+      .replace('看陈默收回脚', '看伞重新靠墙')
+      .replace(reaction, '刚提起的湿伞又靠回墙边，伞尖的水落在门槛内侧。');
+    assert.ok(detail.includes('伞尖的水'));
+    for (const cut of [body, detail]) {
+      const result = check(cut);
+      assert.equal(result.ok, true, JSON.stringify(result.errors));
+      assert.deepEqual(result.facts.dialogue.map(({shot_id, speaker, text}) => [shot_id, speaker, text]),
+        [['S1', '林岚', first], ['S2', '林岚', last]]);
+      assert.equal(check(cut.replace(recap, recap + '\n' + close + '\n')).ok, false);
+      assert.equal(check(cut.replace(close, close.replace('林岚', '陈默'))).ok, false);
+      assert.equal(check(cut.replace(close, '林岚的声音继续。')).ok, false);
+    }
   }
 });
