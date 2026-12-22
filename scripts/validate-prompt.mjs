@@ -1,6 +1,6 @@
 // Shared seven-block contract implementation; installed as an independent file in each skill.
 // Development only: no automatic generation gate; syntax does not verify acting or rendered video.
-import {isCanvasB,validateCanvasB} from './canvas-b.mjs';
+import {hasExplicitCut,isCanvasB,validateCanvasB} from './canvas-b.mjs';
 import { lexInlineText } from './inline-dialogue.mjs';
 import { compareDialogue } from './dialogue-baseline.mjs';
 import { readFile } from 'node:fs/promises';
@@ -146,6 +146,9 @@ export function validatePrompt(input,options={}) {
   const timeline=scan.sections.find(x=>x.name==='时间线');
   const timelineEnd=scan.sections.find(x=>x.line>(timeline?.line??Infinity))?.line??Infinity;
   const numbered=scan.shots.filter(x=>x.number!==null), continuous=numbered.length===0;
+  // Keep timing nodes separate for gap/overlap checks; only cuts advance the shot ID.
+  const shotCount=continuous&&scan.shots.length?1:scan.shots.length;
+  if(options.expectedShotCount!==undefined&&options.expectedShotCount!==shotCount)add('DECLARED_SHOT_COUNT','locked shot count differs from timeline; one-take phases count as one shot');
   if(numbered.length&&numbered.length!==scan.shots.length)add('SHOT_NODE_MIX','do not mix shot numbers and no-cut event nodes');
   if(continuous&&scan.shots.length&&!/单一连续镜头|同一个连续镜头|一镜到底/u.test(text))add('CONTINUOUS_SCOPE','unnumbered nodes need an explicit continuous-take scope');
   for(const [i,shot] of scan.shots.entries()) {
@@ -165,9 +168,10 @@ export function validatePrompt(input,options={}) {
     if(/[{}]/u.test(lex.structuralText))add('LEGACY_DIALOGUE_BRACES','use double-quoted dialogue');
     if(/^\s*(?:①|②|③|机位[:：]|景别[:：]|焦段[:：]|表演[:：])/mu.test(lex.structuralText))add('LEGACY_ROW','write continuous scene prose rather than separate technical fields');
     shot.body=body;shot.structuralBody=lex.structuralText;
-    shot.dialogue=lex.dialogue.map(u=>({...u,shot_id:'S'+(continuous?i+1:shot.number)}));
+    shot.dialogue=lex.dialogue.map(u=>({...u,shot_id:'S'+(continuous?1:shot.number)}));
     shot.utterances=shot.dialogue;
   }
+  if(continuous&&scan.shots.some(s=>hasExplicitCut(s.structuralBody)))add('CONTINUOUS_CUT','explicit edit conflicts with the declared continuous take');
   const duration=scan.shots.at(-1)?.end??null;
   if(duration!==null&&(duration<4||duration>30))add('DURATION_RANGE','segment duration must be 4–30 seconds');
   const structural=lexInlineText(text,options).structuralText;
@@ -181,7 +185,7 @@ export function validatePrompt(input,options={}) {
   const dialogue=scan.shots.flatMap(x=>x.dialogue);
   const dialogueCheck=compareDialogue(dialogue,options.expectedDialogue);
   errors.push(...dialogueCheck.errors);
-  return {ok:!errors.length,errors,facts:{formatProfile:'default',duration,...asset,headings:ordered,sections:scan.sections,shots:scan.shots,continuous,mode,dialogue,dialogueCheck}};
+  return {ok:!errors.length,errors,facts:{formatProfile:'default',duration,...asset,headings:ordered,sections:scan.sections,shots:scan.shots,shotCount,continuous,mode,dialogue,dialogueCheck}};
 }
 async function main() {
   const args=process.argv.slice(2),json=args.includes('--json'),preserveAssetNumbering=args.includes('--preserve-asset-numbering');

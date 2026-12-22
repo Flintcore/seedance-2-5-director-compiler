@@ -9,6 +9,13 @@ const OTHER_FORMAT=/^(?:本段目标|参考绑定|时间线|不可出错|(?:可�
 const TIMING_LINE=/^\s*【\s*(?:\d+(?:[:：.]|\s*[s秒]\s*[-—–])|镜头\s*\d)/u;
 // Canonical, published canvas-b@2.1.0. These are field identities, not prescribed values.
 export {isCanvasB,B_VERSION} from './standalone-context.mjs';
+
+// Both layouts pass only the unquoted structural prose of time nodes.
+export function hasExplicitCut(structuralBody) {
+  const directions=structuralBody.replace(/(?:不(?:做|作|要)?|无|禁止)(?:硬切(?:到|至)?|切到镜头|匹配剪辑)/gu,'');
+  return /(?:硬切|切到镜头|反打切入|画面切[至到]|匹配剪辑)/u.test(directions);
+}
+
 const rows = {
   global:{时长:'时长|总时长',画幅:'画幅|宽高比',风格:'风格|成片质感|整体风格',场景与持续状态:'场景与持续状态',人物站位与走位:'人物站位与走位'},
   camera:{摄影机:'摄影机|摄影机机身|机身',记录格式:'记录格式|录制格式',输出:'输出|成片输出|输出规格',帧率:'帧率',快门:'快门|快门角度',镜头组:'镜头组|镜头',焦段逻辑:'焦段逻辑|焦段配置|焦段分配|主要焦段',光圈:'光圈',白平衡:'白平衡',滤镜:'滤镜',色彩流程:'色彩流程|色彩管线',胶片倾向:'胶片倾向|胶片模拟倾向|胶片质感|色彩风格',调色方向:'调色方向|调色取向'},
@@ -229,7 +236,7 @@ export function validateCanvasB(text,options,{assetContract,modeCheck,parseTime}
   const declaredCount=[...((title+'\n'+globalText).matchAll(/(?:^|[｜|，,；;：:\s。])(?:共\s*)?(\d+)\s*(?:个镜头|镜)(?=[｜|】\s，,。；;]|$)/gu))].map(m=>Number(m[1]));
   const count=continuous&&shots.length?1:shots.length;
   if(declaredCount.some(n=>n!==count)||(options.expectedShotCount!==undefined&&options.expectedShotCount!==count))add('DECLARED_SHOT_COUNT','stated/locked shot count differs from visible storyboard; one-take phases count as one shot');
-  if(continuous&&shots.some(s=>/(?:硬切|切到镜头|反打切入|画面切[至到]|匹配剪辑)/u.test(s.structuralBody.replace(/(?:不(?:做|作|要)?|无|禁止)(?:硬切(?:到|至)?|切到镜头|匹配剪辑)/gu,''))))add('CONTINUOUS_CUT','explicit edit conflicts with the declared continuous take');
+  if(continuous&&shots.some(s=>hasExplicitCut(s.structuralBody)))add('CONTINUOUS_CUT','explicit edit conflicts with the declared continuous take');
   for(const [i,s] of shots.entries()){s.dialogue=s.dialogue.map(q=>({...q,shot_id:'S'+(continuous?1:i+1)}));s.utterances=s.dialogue;}
   const dialogue=shots.flatMap(s=>s.dialogue), dialogueCheck=compareDialogue(dialogue,options.expectedDialogue); errors.push(...dialogueCheck.errors);
   const soundS=sections.find(s=>sectionName(s)==='声音设计'),spokenRule=soundS?.fields?.对白??'';

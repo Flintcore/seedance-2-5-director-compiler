@@ -84,3 +84,22 @@ test('both layouts keep the original speaker over a listener or a detail, withou
     }
   }
 });
+
+// Design order belongs to the resident page. Optional reading and output layout
+// must not determine whether a new scene gets a master composition.
+test('the light route selects and tries master images before serialising L1', () => {
+  const resident = new URL('modules/runtime-foundation.md', root);
+  for (const from of ['SKILL.md','modules/orchestration.md','modules/shot-design.md','modules/knowledge-routing.md']) {
+    assert.ok(links(new URL(from,root)).includes(resident.href + '#master-first'), from);
+  }
+  const foundation = read(resident);
+  const master = foundation.indexOf('<a id="master-first">');
+  const handoff = foundation.indexOf('## 自然L1与扩读边界');
+  assert.ok(master > foundation.indexOf('id="information-reveal"') && handoff > master);
+  assert.match(foundation.slice(master, handoff), /暂不编号[\s\S]*向前[\s\S]*向后[\s\S]*一镜到底[\s\S]*试删[\s\S]*定镜号/u);
+  assert.match(foundation.slice(handoff), /主镜.+按镜序/u);
+  for (const name of ['compiler','output-format','delivery-check']) {
+    const page = read(new URL('modules/' + name + '.md', root));
+    assert.match(page.split('<a id="format-dispatch">')[0], /主镜/, name);
+  }
+});
