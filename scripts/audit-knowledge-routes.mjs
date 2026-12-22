@@ -30,6 +30,7 @@ export function decisionEdges(compiler){
   [route,cinema+'构图设计参考库.md'],
   [route,cinema+'反平庸案例库.md'],
   [route,cinema+'导演体系/导演判断总纲.md'],
+  [route,cinema+'导演体系/镜组节奏与跨场组织.md'],
   [design,cinema+'构图设计参考库.md'],
   [route,cinema+'导演视觉风格参考库.md'],
   [design,cinema+'导演视觉风格参考库.md'],

@@ -147,3 +147,21 @@ test('diagnosis keeps independent cause chains and distinguishes findings from u
   assert.match(output, /for this symptom chain/u);
   assert.match(output, /do not add a whole-prompt review round/u);
 });
+
+test('full scripts: play the dramatic weight across production boundaries, including purposeful repetition', () => {
+  const base = read('modules/runtime-foundation.md');
+  const rhythm = base.slice(base.indexOf('<a id="sequence-rhythm">'), base.indexOf('<a id="information-reveal">'));
+  assert.match(rhythm, /全剧先分轻重[\s\S]*相邻场[\s\S]*逐字对白[\s\S]*反复[\s\S]*不逐段/u);
+  assert.match(rhythm, /只有片段[\s\S]*不编前史或结局/u);
+  assert.match(orchestration, /runtime-foundation\.md#sequence-rhythm/u);
+  assert.match(orchestration, /观众已(?:经)?看懂什么/u);
+  assert.match(read('modules/delivery-check.md'), /进出点与节拍[\s\S]*提前收戏/u);
+});
+
+test('one current design inherits story priorities and retained footage without another form', () => {
+  const gate = section(orchestration, '### 生成段边界闸门');
+  assert.match(gate, /首次通读全片[\s\S]*后做粗分段[\s\S]*既有 Brief[\s\S]*续做复用/u);
+  assert.match(orchestration, /实际剪入长度核余量[\s\S]*未演的必要动作、原词[\s\S]*不按字数均分/u);
+  assert.match(read('modules/runtime-foundation.md'), /本段把时间让给了什么[\s\S]*在哪一拍切出/u);
+  assert.match(read('modules/output-format.md'), /省略处不补过程[\s\S]*未完的动作[\s\S]*后段剧情/u);
+});
